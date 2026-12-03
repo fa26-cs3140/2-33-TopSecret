@@ -315,6 +315,89 @@ class WebEditingSqliteTest {
     }
 
     @Test
+    void missionExportOrdersByBriefIdAfterReattachmentAndIncludesCurrentEdits() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        service.addMission(List.of("Nightfall", "Operation", "2026-11-23"), 1, 1, admin);
+        service.add(ContentType.BRIEF, List.of("First", "2026-12-03", "Original"), admin);
+        service.add(ContentType.BRIEF, List.of("Second", "2026-11-23", "Earlier date"), admin);
+        List<ContentEntry> briefs = service.list(ContentType.BRIEF, admin);
+        int firstId = briefs.getFirst().id();
+        int secondId = briefs.getLast().id();
+        service.attachBrief(1, secondId, admin);
+        service.attachBrief(1, firstId, admin);
+        assertEquals(303, save("/update", ContentType.BRIEF,
+                List.of("Revised", "2026-12-03", "Current text"), Map.of("id", Integer.toString(firstId))).statusCode());
+        accounts.createUser("reader");
+        cookie = WebServerController.SESSION_COOKIE + "=" + sessions.create("reader");
+
+        HttpResponse<String> download = get("/mission-briefs?mission_id=1");
+
+        assertEquals(200, download.statusCode());
+        assertEquals("[{\"id\":" + firstId + ",\"mission_id\":1,\"title\":\"Revised\","
+                + "\"date\":\"2026-12-03\",\"text\":\"Current text\"},"
+                + "{\"id\":" + secondId + ",\"mission_id\":1,\"title\":\"Second\","
+                + "\"date\":\"2026-11-23\",\"text\":\"Earlier date\"}]\n", download.body());
+        assertEquals(2, audit.getAllEntries().stream().filter(entry ->
+                entry.getContentType() == AuditContentType.BRIEF
+                        && entry.getEventType() == AuditEventType.READ
+                        && entry.getUsername().equals("reader")).count());
+    }
+
+    @Test
+    void failedExportReadAuditReturnsNoAttachmentAndRollsBackAllBriefReadEvents() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        service.addMission(List.of("Nightfall", "Operation", "2026-11-23"), 1, 1, admin);
+        service.addBrief(List.of("First secret", "2026-12-03", "Private body"), 1, admin);
+        int secondId = service.addBrief(List.of("Second secret", "2026-12-03", "Private body"), 1, admin);
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE TRIGGER reject_export BEFORE INSERT ON audit_log "
+                    + "WHEN NEW.content_type = 'BRIEF' AND NEW.event_type = 'READ' "
+                    + "AND NEW.content_id = " + secondId
+                    + " BEGIN SELECT RAISE(ABORT, 'private audit failure'); END");
+        }
+
+        HttpResponse<String> failed = get("/mission-briefs?mission_id=1");
+
+        assertEquals(500, failed.statusCode());
+        assertTrue(failed.headers().firstValue("Content-Disposition").isEmpty());
+        assertFalse(failed.body().contains("First secret"));
+        assertFalse(failed.body().contains("Private body"));
+        assertFalse(failed.body().contains("private audit failure"));
+        assertTrue(audit.getAllEntries().stream().noneMatch(entry ->
+                entry.getContentType() == AuditContentType.BRIEF
+                        && entry.getEventType() == AuditEventType.READ));
+    }
+
+    @Test
+    void missionExportRejectsExpiredAndRevokedSessionsBeforeReadingBriefs() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        service.addMission(List.of("Nightfall", "Operation", "2026-11-23"), 1, 1, admin);
+        service.addBrief(List.of("Private title", "2026-12-03", "Private body"), 1, admin);
+        clock.advance(Duration.ofMinutes(31));
+        HttpResponse<String> expired = get("/mission-briefs?mission_id=1");
+        String token = sessions.create("admin");
+        cookie = WebServerController.SESSION_COOKIE + "=" + token;
+        SqliteWebSessionStore terminal = new SqliteWebSessionStore(database, clock, Duration.ofMinutes(30));
+        terminal.initialize();
+        terminal.invalidate(token);
+        HttpResponse<String> revoked = get("/mission-briefs?mission_id=1");
+
+        for (HttpResponse<String> denied : List.of(expired, revoked)) {
+            assertEquals(303, denied.statusCode());
+            assertEquals("/", denied.headers().firstValue("Location").orElseThrow());
+            assertTrue(denied.headers().firstValue("Content-Disposition").isEmpty());
+            assertFalse(denied.body().contains("Private body"));
+        }
+        assertTrue(audit.getAllEntries().stream().noneMatch(entry ->
+                entry.getContentType() == AuditContentType.BRIEF
+                        && entry.getEventType() == AuditEventType.READ));
+    }
+
+    @Test
     void missionBriefDownloadRejectsInvalidRequestsAndRequiresLogin() throws Exception {
         for (String query : List.of("", "?mission_id=0", "?mission_id=-1", "?mission_id=abc", "?mission_id=1&mission_id=2",
                 "?mission_id=1%20OR%201=1", "?mission_id=1&extra=2")) {
