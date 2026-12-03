@@ -77,6 +77,24 @@ function Get-Csrf([string]$Route) {
     return $match.Groups[1].Value
 }
 
+function Wait-WebServer([System.Diagnostics.Process]$Process) {
+    $lastFailure = 'No response received.'
+    for ($attempt = 0; $attempt -lt 50; $attempt++) {
+        if ($Process.HasExited) { throw 'Web JAR exited before becoming ready.' }
+        try {
+            $response = $client.GetAsync('http://localhost:3002/').GetAwaiter().GetResult()
+            if ([int]$response.StatusCode -eq 200 -or
+                    ([int]$response.StatusCode -eq 303 -and $response.Headers.Location.OriginalString -eq '/menu')) {
+                return $response
+            }
+            $lastFailure = 'HTTP ' + [int]$response.StatusCode
+            $response.Dispose()
+        } catch { $lastFailure = $_.Exception.GetBaseException().Message }
+        Start-Sleep -Milliseconds 100
+    }
+    throw ('Web JAR did not become ready: ' + $lastFailure)
+}
+
 $refused = Invoke-Terminal '' '-web'
 Assert-Contains $refused 'create an account first'
 if (Test-Path $credentials) {
@@ -99,19 +117,7 @@ $server = Start-Jar '-web'
 $outputTask = $server.StandardOutput.ReadToEndAsync()
 $errorTask = $server.StandardError.ReadToEndAsync()
 try {
-    $ready = $false
-    for ($attempt = 0; $attempt -lt 50; $attempt++) {
-        if ($server.HasExited) {
-            throw ('Web JAR exited: ' + $outputTask.GetAwaiter().GetResult() + $errorTask.GetAwaiter().GetResult())
-        }
-        try {
-            $response = $client.GetAsync('http://localhost:3002/').GetAwaiter().GetResult()
-            $ready = ([int]$response.StatusCode -eq 200)
-            if ($ready) { break }
-        } catch { }
-        Start-Sleep -Milliseconds 100
-    }
-    if (-not $ready) { throw 'Web JAR did not become ready.' }
+    $response = Wait-WebServer $server
     Assert-Contains ($response.Content.ReadAsStringAsync().GetAwaiter().GetResult()) 'name="password"'
     $protected = $client.GetAsync('http://localhost:3002/menu').GetAwaiter().GetResult()
     if ([int]$protected.StatusCode -ne 303) { throw 'Unauthenticated menu was accessible.' }
@@ -189,7 +195,7 @@ try {
     $briefFormRoute = '/new?type=briefs&mission_id=' + $missionId
     $briefForm = $client.GetStringAsync('http://localhost:3002' + $briefFormRoute).GetAwaiter().GetResult()
     Assert-Contains $briefForm ('value="' + $missionId + '" selected')
-    $briefText = "Line one`nLine two with `"quotes`" and \ path"
+    $briefText = "Line one`nLine two with `"quotes`" and \ path " + [char]0x00e9 + [char]0x6771 + [char]0x4eac
     $briefFields = @{
         type = 'briefs'; mission_id = $missionId; title = 'JAR mission brief'
         date = '2026-02-30'; text = $briefText; csrf = (Get-Csrf $briefFormRoute)
@@ -216,6 +222,16 @@ try {
             $exportedBriefs[0].title -ne 'JAR mission brief' -or $exportedBriefs[0].text -cne $briefText) {
         throw 'Mission JSON did not round-trip the attached brief exclusively.'
     }
+    $linkedBriefId = $exportedBriefs[0].id
+    $briefText += "`nRevised after creation."
+    $editedBrief = Invoke-WebPost '/update' @{
+        type = 'briefs'; id = $linkedBriefId; title = 'Revised JAR mission brief'
+        date = '2026-12-03'; text = $briefText
+        csrf = (Get-Csrf ('/edit?type=briefs&id=' + $linkedBriefId))
+    }
+    if ([int]$editedBrief.StatusCode -ne 303) { throw 'Linked brief edit failed.' }
+    $missionDetail = $client.GetStringAsync('http://localhost:3002' + $missionRoute).GetAwaiter().GetResult()
+    Assert-Contains $missionDetail 'Revised JAR mission brief'
     $renamedCountry = Invoke-WebPost '/update' @{
         type = 'countries'; id = $countryId; name = 'Renamed JAR country'
         csrf = (Get-Csrf ('/edit?type=countries&id=' + $countryId))
@@ -249,6 +265,11 @@ try {
     if ($readerMission.Contains('Add brief')) { throw 'Reader saw the administrator brief action.' }
     $readerExport = $client.GetAsync('http://localhost:3002/mission-briefs?mission_id=' + $missionId).GetAwaiter().GetResult()
     if ([int]$readerExport.StatusCode -ne 200) { throw 'Signed-in reader could not download mission briefs.' }
+    $readerBriefs = @($readerExport.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json)
+    if ($readerBriefs.Count -ne 1 -or $readerBriefs[0].id -ne $linkedBriefId -or
+            $readerBriefs[0].title -ne 'Revised JAR mission brief' -or $readerBriefs[0].text -cne $briefText) {
+        throw 'Reader export did not reflect the edited linked brief.'
+    }
     $readerBrief = $client.GetAsync('http://localhost:3002' + $briefFormRoute).GetAwaiter().GetResult()
     if ([int]$readerBrief.StatusCode -ne 403) { throw 'Reader could open a mission brief creation form.' }
     $denied = $client.GetAsync('http://localhost:3002/new?type=facilities').GetAwaiter().GetResult()
@@ -279,7 +300,25 @@ try {
     $null = Invoke-WebPost '/login' @{ username = 'admin'; password = 'Secret1' }
     $private = $client.GetAsync('http://localhost:3002/messages/view?id=' + $message.Groups[1].Value).GetAwaiter().GetResult()
     if ([int]$private.StatusCode -ne 404) { throw 'Administrator could read another agent message.' }
-    Write-Output 'PASS: executable JAR terminal setup, all five types created/edited, country assignment/rename, related links, shared styling/navigation, private web messaging/read state, login/logout, audit, validation, CSRF, mission-linked brief creation, JSON attachment/round-trip/isolation and reader permissions.'
+    $server.Kill()
+    $server.WaitForExit()
+    $server.Dispose()
+    $server = Start-Jar '-web'
+    $outputTask = $server.StandardOutput.ReadToEndAsync()
+    $errorTask = $server.StandardError.ReadToEndAsync()
+    $null = Wait-WebServer $server
+    $loginAfterRestart = Invoke-WebPost '/login' @{ username = 'admin'; password = 'Secret1' }
+    if ([int]$loginAfterRestart.StatusCode -ne 303) { throw 'Login after restart failed.' }
+    $persistedDetail = $client.GetStringAsync('http://localhost:3002' + $missionRoute).GetAwaiter().GetResult()
+    Assert-Contains $persistedDetail 'Revised JAR mission brief'
+    $persistedExport = $client.GetStringAsync('http://localhost:3002/mission-briefs?mission_id=' + $missionId).GetAwaiter().GetResult()
+    $persistedBriefs = @($persistedExport | ConvertFrom-Json)
+    if ($persistedBriefs.Count -ne 1 -or $persistedBriefs[0].id -ne $linkedBriefId -or
+            $persistedBriefs[0].mission_id -ne [int]$missionId -or $persistedBriefs[0].date -ne '2026-12-03' -or
+            $persistedBriefs[0].title -ne 'Revised JAR mission brief' -or $persistedBriefs[0].text -cne $briefText) {
+        throw 'Edited brief, Unicode text or mission link did not survive server restart.'
+    }
+    Write-Output 'PASS: executable JAR terminal setup, all five types created/edited, country assignment/rename, related links, shared styling/navigation, private web messaging/read state, login/logout, audit, validation, CSRF, mission-linked brief creation/editing, JSON attachment/Unicode round-trip/isolation, reader permissions and persistence after server restart.'
     Write-Output ('Isolated verification data: ' + $temporary)
 } finally {
     if (-not $server.HasExited) { $server.Kill(); $server.WaitForExit() }
