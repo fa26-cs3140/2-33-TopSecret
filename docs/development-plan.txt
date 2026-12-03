@@ -1,10 +1,13 @@
 Homework 8 - Current work
 
-See homework8-plan.md for four equal-effort feature blocks, first-week code
-review, prioritized backlog and refactoring contracts. Member B implements c
-and f in this work session; homework8-member-b-week1.md records verification.
-A, C and D remain outstanding. Every member must execute their own system test
-before the deadline. Current shared diagrams include B's completed workflow.
+See homework8-plan.md for four equal-effort feature blocks and the first-week
+backlog. Week-two status/allocation: homework8-week2-allocation.txt. B's c/f
+implementation was delivered early in week one; its week-two review, expanded
+regressions and packaged system test are in homework8-member-b-week2.txt.
+A, C and D implementation remains outstanding. The current full suite has five
+failures in C's merged week-one contracts. Every member must execute their own
+system test before the deadline. Current diagrams include B's completed workflow;
+week-two B verification introduces no class/schema/form-layout changes.
 
 Previous cycle record: Homework 7 - Delivery and Verification
 

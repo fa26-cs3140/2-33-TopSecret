@@ -11,9 +11,12 @@ B - Mateo: c (mission-linked brief creation), f (mission briefs JSON export).
 C - Rohan: d (new-message indicator), e (audit filtering/date sorting).
 D - Jack: h (agent mission history), i (portrait uploads).
 
-This work session delivers B's block plus first-week tests, review and design
-updates. A, C and D features are outstanding; every member must run a system
-test before the final deadline. See homework8-member-b-week1.md for evidence.
+B's c/f implementation was delivered in week one. Week two retains the same
+six-point share and completes its regression review and executable system
+verification. See homework8-week2-allocation.txt and homework8-member-b-week2.txt.
+A, C and D features remain outstanding; C's week-one test contracts are merged.
+Every member must run a system test before the deadline; agent-run evidence
+does not represent any teammate's personal signoff.
 
 Previous cycle responsibilities (Homework 7)
 

@@ -4,6 +4,8 @@ HOMEWORK 8 - MEMBER B
 
 Work allocation and review backlog: homework8-plan.md.
 Week-one delivery and verification: homework8-member-b-week1.md.
+Week-two allocation/status: homework8-week2-allocation.txt.
+Week-two Member B review/testing: homework8-member-b-week2.txt.
 Current diagrams: SystemClasses.pdf, DatabaseERD.pdf, WebWireframes.pdf.
 Regenerate their HTML and PDF together with node docs/render-hw7-docs.cjs;
 the script retains its existing name but generates the current diagrams.
@@ -19,7 +21,11 @@ brief ID and restricted to that mission. No attached briefs returns []. Each
 download uses the same audited reads as the record pages. Missing missions
 return 404; missing/expired sessions return to login.
 
-The remaining Homework 8 blocks are planned, not implemented by this delivery.
+Member B's c/f implementation was delivered early in week one and remains its
+six-point quarter of the total allocation. Week two adds regression review and
+packaged creation/edit/export persistence testing for those same features.
+The remaining blocks are not implemented. Member C's merged week-one contracts
+currently leave five full-suite failures; see the week-two report for details.
 
 Top Secret is an authenticated terminal and web application for intelligence
 briefs, agents, facilities, missions and agent messages. The terminal lets

@@ -1,0 +1,96 @@
+Homework 8 - Member B - Week 2 review and verification
+Owner: Mateo. Agent-assisted execution: December 3, 2026.
+Starting revision: 84182f4. Final executable/source revision tested: aba0ee5.
+
+Allocation and completed backlog
+
+The existing allocation assigns B features c and f, six of 24 estimated effort
+points. Both were implemented in week one. They already satisfy B's quarter
+of total feature effort; this week does not claim another member's features.
+See homework8-week2-allocation.txt for all four owners and observed status.
+Effort points are estimates; neither this report nor commit counts guarantee
+equal hours or a particular grade.
+
+B1: mission detail offers administrator Add brief, preselected in the existing
+form, with retained validation context and redirect back to the selected mission.
+B2: brief, mission link and one CREATE audit entry commit together. Model and
+new real-HTTP failure tests confirm audit failures leave no orphan or CREATE
+entry, hide database details, and permit a later successful retry.
+B3: signed-in users download only the chosen mission's briefs as a UTF-8 JSON
+attachment, including empty arrays and correctly escaped text. Export is ordered
+by brief ID and uses existing audited reads.
+B4: reuse existing forms, CSRF, role/session checks and relationship validation.
+Review found no additional B implementation defect requiring a runtime change.
+
+Revised tests
+
+Three new c regressions in WebEditingSqliteTest:
+- Editing a linked brief preserves its mission across a reopened SQLite service
+  and records exactly one UPDATE event for the brief.
+- A failed HTTP creation audit rolls back the save; retry works after recovery.
+- Duplicate mission parameters and an expired loaded form cannot create briefs.
+
+Three new f regressions in the same real HTTP/SQLite suite:
+- Reverse attachment order and different dates do not change ascending brief-ID
+  export ordering; exports include current edits and audit the reader's identity.
+- A failure recording the second brief's READ returns no attachment/private data
+  and rolls back the first brief's READ event too.
+- Expired sessions and revocation through another SQLite session-store instance
+  prevent export before brief reads occur.
+
+Executable system-test revision
+
+scripts/verify-jar.ps1 now edits the created mission-linked brief, independently
+parses the updated reader export, checks accented/Japanese text, restarts the
+actual JAR against the same isolated database, signs in again, and verifies the
+brief ID, mission link, title, date and exact text persisted. Readiness accepts
+both a login page and the expected /menu redirect from a still-valid session.
+Initial iterations exposed that test-helper redirect assumption; it was fixed
+before committing the passing system-test task. No JavaScript was added to the
+application.
+
+Verification evidence
+
+Focused command (PASS, 24 tests):
+  gradlew.bat -g C:/Users/mateo/.gradle --offline test --tests model.WebEditingSqliteTest --tests view.MissionBriefJsonTest --tests model.SqliteMissionBriefCreationTest
+
+Full clean command (FAIL, same five baseline failures):
+  gradlew.bat -g C:/Users/mateo/.gradle --offline clean check build
+  741 tests: 736 passed, 5 failed, 0 errors, 0 skipped.
+Baseline at 84182f4: 735 tests, the same five failures. They belong to C's
+week-one notification/audit contracts and remain assigned to C:
+  HttpWebMessagingSessionsSqliteTest.nextAuthenticatedPageShowsDeliveryOnlyToRecipient
+  HttpWebMessagingSessionsSqliteTest.unreadLookupObservesAnotherSessionAndClearsAfterRead
+  HttpWebMessagingSessionsSqliteTest.terminalInboxClearsNoticeOnNextMenuDisplay
+  HttpWebServerSqliteContentServiceTest.realCredentialsSeededSqliteReadsRolesAndAuditWorkOverHttp
+  SqliteAuditLogRepositoryTest.filteredAuditUsesTimestampThenIdInBothDirections
+
+Coverage/build command (PASS, uses the completed full run's execution data):
+  gradlew.bat -g C:/Users/mateo/.gradle --offline jacocoTestReport jacocoTestCoverageVerification jar -x test
+  438/438 production methods covered. The per-class 100% method gate is unchanged.
+The explicit -x test evaluates existing full-run coverage; it does not make the
+failing suite pass. The repository is not ready to claim a successful check/build.
+
+Final system command (PASS on clean-built executable at aba0ee5):
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-jar.ps1
+It also exercised terminal setup, all five content types, related links, web
+messaging/read state, credentials/roles, validation, CSRF and audit access.
+Isolated data: build/jar-smoke-dd58ea4915fd4e45953bcd3c45102646 (Git-ignored).
+Generated credentials, databases, tokens and reports are not committed.
+
+Design and handoff
+
+B's current UML, ERD and wireframe already describe its implemented classes,
+schema and forms. This week changes tests and verification tooling, so no B
+diagram regeneration is needed. README, contributor status and development
+plan link this report. A/D still need to coordinate status restrictions/history;
+C still needs notification/filter implementations. Re-run full check after
+those implementations merge. No teammate completion or personal signoff is
+asserted here. Mateo must personally run/review a system test before the deadline.
+
+Small completed tasks were committed and pushed individually:
+  48c2c13 - reconcile week-two allocation and implementation status
+  3b5c551 - linked-brief editing, rollback and stale-form regressions
+  4df9b8f - export ordering, audit rollback and session regressions
+  aba0ee5 - executable edit/export/Unicode/restart system verification
+This report and current documentation form the final separate check-in task.
