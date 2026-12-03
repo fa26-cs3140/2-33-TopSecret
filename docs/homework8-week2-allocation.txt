@@ -1,0 +1,53 @@
+Homework 8 - Week 2 allocation and repository review
+Reviewed December 3, 2026, starting at 84182f4.
+
+Keep the week-one allocation to avoid counting already delivered features twice.
+Nine features cannot be divided into four equal integer feature counts. The
+existing plan divides them into four blocks of six estimated effort points,
+including implementation, tests, refactoring and documentation (24 total).
+This is equal estimated effort, not a claim of equal measured hours or grades.
+
+Owner          Features                                      Points
+A - Aarav      a: rules; b: mission status; g: agent status       6/24
+B - Mateo      c: mission-linked briefs; f: JSON downloads        6/24
+C - Rohan      d: message notices; e: audit filter/date order     6/24
+D - Jack       h: mission history; i: portrait uploads            6/24
+
+Observed status on main
+
+B: c and f were implemented in week one, including the B1-B4 backlog, tests,
+current UML/ERD/wireframes and a packaged system test. Week-two implementation
+credit must include this early delivery. Do not take another member's features
+just to produce new implementation commits this week.
+C: week-one contracts and diagrams are merged. MessageService.hasUnread and
+AuditLogRepository.findEntries still throw UnsupportedOperationException.
+Notification UI and audit filter controls are not implemented.
+A: current mission/agent schemas and forms lack rules/status selectors.
+D: current assignments are displayed but persistent assignment history and
+portrait upload/storage are absent.
+
+Week-two work for each owner
+
+A: complete A1 (selectors, migrations and assignment invariants); revise its
+tests/design docs and run a system test, coordinating assignment changes with D.
+B: review completed B1-B4; revise real HTTP/SQLite regressions for linked-brief
+editing, rejected submissions, export ordering and session restrictions; extend
+the executable system test for brief editing and persistence; run relevant and
+full checks and record truthful results. Change implementation only for a
+demonstrated B defect. Preserve teammates' unfinished contracts.
+C: complete C1/C2 (recipient notices and bound audit filtering with allowlisted
+ordering); revise its tests/design docs and run a system test.
+D: complete D1/D2 (persistent history and safe disk-backed portrait uploads);
+revise its tests/design docs and run a system test.
+
+Each owner retains one quarter of the total feature effort across both weeks.
+There is no additional quarter of unimplemented features assigned to B: doing
+that would exceed B's existing share. Week-two review/testing supports B's same
+features. A/B/C/D are proposed repository responsibilities, not new team signoffs.
+
+Delivery workflow for B
+
+Commit and push each completed task separately: this allocation review, c's
+regression review, f's regression review, executable system verification, and
+the final test/check-in evidence. Do not pad history with empty commits or
+claim personal system-test signoff for a test executed by an agent.
