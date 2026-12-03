@@ -210,6 +210,74 @@ class WebEditingSqliteTest {
     }
 
     @Test
+    void editingALinkedBriefPreservesItsMissionAndAuditsOnlyTheBriefUpdate() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        service.addMission(List.of("Nightfall", "Operation", "2026-11-23"), 1, 1, admin);
+        int briefId = service.addBrief(List.of("Original", "2026-11-23", "Original text"), 1, admin);
+        List<String> updated = List.of("Revised", "2026-12-03", "Revised text\nSecond line");
+
+        HttpResponse<String> response = save("/update", ContentType.BRIEF, updated,
+                Map.of("id", Integer.toString(briefId)));
+
+        assertEquals(303, response.statusCode());
+        assertEquals("/record?type=briefs&id=" + briefId,
+                response.headers().firstValue("Location").orElseThrow());
+        SqliteContentService reopened = new SqliteContentService(database, audit, mock(FileHandler.class));
+        assertEquals(List.of(new ContentEntry(briefId, updated)), reopened.briefsFor(1, admin));
+        assertEquals(1, reopened.missionOf(briefId, admin).orElseThrow().id());
+        assertEquals(1, audit.getAllEntries().stream().filter(entry ->
+                entry.getEventType() == AuditEventType.UPDATE).count());
+        assertTrue(audit.getAllEntries().stream().anyMatch(entry ->
+                entry.getEventType() == AuditEventType.UPDATE
+                        && entry.getContentType() == AuditContentType.BRIEF
+                        && entry.getContentId() == briefId && entry.getUsername().equals("admin")));
+    }
+
+    @Test
+    void failedLinkedBriefHttpSaveLeavesNoBriefOrCreateAuditAndCanBeRetried() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        service.addMission(List.of("Nightfall", "Operation", "2026-11-23"), 1, 1, admin);
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE TRIGGER reject_brief_save BEFORE INSERT ON audit_log "
+                    + "WHEN NEW.content_type = 'BRIEF' AND NEW.event_type = 'CREATE' "
+                    + "BEGIN SELECT RAISE(ABORT, 'private database detail'); END");
+        }
+        HttpResponse<String> failed = save("/create", ContentType.BRIEF,
+                List.of("Report", "2026-12-03", "Details"), Map.of("mission_id", "1"));
+        assertEquals(500, failed.statusCode());
+        assertFalse(failed.body().contains("private database detail"));
+        assertTrue(service.list(ContentType.BRIEF, admin).isEmpty());
+        assertTrue(audit.getAllEntries().stream().noneMatch(entry ->
+                entry.getContentType() == AuditContentType.BRIEF
+                        && entry.getEventType() == AuditEventType.CREATE));
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.execute("DROP TRIGGER reject_brief_save");
+        }
+        assertEquals(303, save("/create", ContentType.BRIEF,
+                List.of("Report", "2026-12-03", "Details"), Map.of("mission_id", "1")).statusCode());
+        assertEquals(1, service.briefsFor(1, admin).size());
+    }
+
+    @Test
+    void linkedBriefSubmissionRejectsDuplicateMissionAndExpiredFormWithoutWriting() throws Exception {
+        String csrf = csrf(get("/new?type=briefs").body());
+        String fields = "type=briefs&title=Report&date=2026-12-03&text=Details&csrf=" + csrf;
+        assertEquals(400, post("/create", fields + "&mission_id=1&mission_id=2").statusCode());
+        clock.advance(Duration.ofMinutes(31));
+        HttpResponse<String> expired = post("/create", fields + "&mission_id=1");
+        assertEquals(303, expired.statusCode());
+        assertEquals("/", expired.headers().firstValue("Location").orElseThrow());
+        assertTrue(service.list(ContentType.BRIEF, admin).isEmpty());
+        assertTrue(audit.getAllEntries().stream().noneMatch(entry ->
+                entry.getContentType() == AuditContentType.BRIEF
+                        && entry.getEventType() == AuditEventType.CREATE));
+    }
+
+    @Test
     void optionalBlankMissionKeepsOrdinaryBriefCreationWorking() throws Exception {
         assertEquals(303, save("/create", ContentType.BRIEF,
                 List.of("Unlinked", "2026-11-23", "Text"), Map.of("mission_id", "")).statusCode());
