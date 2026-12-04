@@ -3,7 +3,10 @@ package controller;
 import com.sun.net.httpserver.HttpExchange;
 import model.ContentEntry;
 import model.ContentNotFoundException;
+import model.AgentStatus;
 import model.ContentType;
+import model.MissionRules;
+import model.MissionStatus;
 import model.Session;
 import view.ContentText;
 import view.HtmlView;
@@ -64,8 +67,20 @@ final class WebEditingHandler {
         // always offers it, because the column is nullable: a facility may
         // exist before its country is known. Anything outside these two sets
         // is still refused.
-        Set<String> optional = submitting && type == ContentType.FACILITY
-                ? Set.of("country_id") : Set.of();
+        Set<String> optional = new HashSet<>();
+        if (submitting && type == ContentType.FACILITY) {
+            optional.add("country_id");
+        }
+        // Rules and statuses are offered when editing an existing record. They
+        // are optional in the request because the column always holds a value;
+        // an absent field leaves the stored one alone, which also keeps older
+        // forms and direct requests working.
+        if (submitting && !creating && type == ContentType.MISSION) {
+            optional.addAll(Set.of("rules", "status"));
+        }
+        if (submitting && !creating && type == ContentType.AGENT) {
+            optional.add("status");
+        }
         Set<String> allowed = new HashSet<>(expected);
         allowed.addAll(optional);
         if (creating && type == ContentType.BRIEF) {
@@ -113,6 +128,10 @@ final class WebEditingHandler {
                         agentId, countryId, session);
             } else {
                 content.editForm(type, id, session);
+                // The selectors carry the assignment rules, so they are applied
+                // first: when one is refused nothing has been edited yet, and
+                // the form comes back with the reason and the entered values.
+                applySelectors(type, id, input, session);
                 content.update(type, id, values, countryId, session);
             }
         } catch (WebValidationException exception) {
@@ -125,9 +144,68 @@ final class WebEditingHandler {
                 : "/record?type=" + type.table + "&id=" + id);
     }
 
+    /**
+     * Save a rules or status choice that came with an edit. A value outside the
+     * type is a WebValidationException, so the form is redisplayed with the
+     * field named and nothing is stored.
+     */
+    private void applySelectors(ContentType type, int id, Map<String, String> input,
+                                Session session) throws ProgramControlException {
+        try {
+            if (type == ContentType.MISSION) {
+                String rules = input.get("rules");
+                if (rules != null && !rules.isBlank()) {
+                    content.setRules(id, MissionRules.parse(rules).orElseThrow(
+                            () -> new WebValidationException("Choose a value for rules.")), session);
+                }
+                String status = input.get("status");
+                if (status != null && !status.isBlank()) {
+                    content.setMissionStatus(id, MissionStatus.parse(status).orElseThrow(
+                            () -> new WebValidationException("Choose a value for status.")), session);
+                }
+            }
+            if (type == ContentType.AGENT) {
+                String status = input.get("status");
+                if (status != null && !status.isBlank()) {
+                    content.setAgentStatus(id, AgentStatus.parse(status).orElseThrow(
+                            () -> new WebValidationException("Choose a value for status.")), session);
+                }
+            }
+        } catch (WebValidationException exception) {
+            throw exception;
+        } catch (ProgramControlException exception) {
+            // The assignment rules refuse some changes - standing an agent down
+            // who is a mission's only agent, for one. That is an answer for the
+            // reader, with a message naming what to do, not a server fault.
+            throw new WebValidationException(exception.getMessage());
+        }
+    }
+
+    /** One option per constant: the stored name as the value, the label as the text. */
+    private static List<HtmlView.Link> enumOptions(Object[] constants) {
+        List<HtmlView.Link> options = new ArrayList<>();
+        for (Object constant : constants) {
+            if (constant instanceof MissionRules rules) {
+                options.add(new HtmlView.Link(rules.label, rules.name()));
+            } else if (constant instanceof MissionStatus status) {
+                options.add(new HtmlView.Link(status.label, status.name()));
+            } else if (constant instanceof AgentStatus status) {
+                options.add(new HtmlView.Link(status.label, status.name()));
+            }
+        }
+        return options;
+    }
+
     private Map<String, List<HtmlView.Link>> choices(ContentType type, boolean creating, Session session)
             throws ProgramControlException {
         Map<String, List<HtmlView.Link>> choices = new LinkedHashMap<>();
+        if (!creating && type == ContentType.MISSION) {
+            choices.put("rules", enumOptions(MissionRules.values()));
+            choices.put("status", enumOptions(MissionStatus.values()));
+        }
+        if (!creating && type == ContentType.AGENT) {
+            choices.put("status", enumOptions(AgentStatus.values()));
+        }
         if (creating && type == ContentType.BRIEF) {
             choices.put("mission_id", options(ContentType.MISSION, session));
         }
@@ -146,12 +224,22 @@ final class WebEditingHandler {
     /** The relationship values a form opens with, so an edit shows the current choice. */
     private Map<String, String> selected(ContentType type, boolean creating, Integer id,
                                          Session session) throws ProgramControlException {
-        if (creating || type != ContentType.FACILITY) {
+        if (creating) {
             return Map.of();
         }
-        return content.countryFor(id, session)
-                .map(country -> Map.of("country_id", Integer.toString(country.id())))
-                .orElseGet(Map::of);
+        Map<String, String> current = new LinkedHashMap<>();
+        if (type == ContentType.FACILITY) {
+            content.countryFor(id, session).ifPresent(country ->
+                    current.put("country_id", Integer.toString(country.id())));
+        }
+        if (type == ContentType.MISSION) {
+            current.put("rules", content.rulesFor(id, session).name());
+            current.put("status", content.missionStatusFor(id, session).name());
+        }
+        if (type == ContentType.AGENT) {
+            current.put("status", content.agentStatusFor(id, session).name());
+        }
+        return current;
     }
 
     private List<HtmlView.Link> options(ContentType type, Session session) throws ProgramControlException {

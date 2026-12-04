@@ -310,6 +310,7 @@ public final class HttpWebServer implements WebServerController {
                 fields.add(linked("missions", ContentType.MISSION, content.missionsAt(id, session)));
             }
             case AGENT -> {
+                fields.add(new HtmlView.Field("status", content.agentStatusFor(id, session).label));
                 fields.add(linkedOne("facility", ContentType.FACILITY, content.facilityOf(id, session)));
                 fields.add(linked("missions", ContentType.MISSION, content.missionsFor(id, session)));
             }
@@ -318,6 +319,8 @@ public final class HttpWebServer implements WebServerController {
             case BRIEF -> fields.add(linkedOne("mission", ContentType.MISSION,
                     content.missionOf(id, session)));
             case MISSION -> {
+                fields.add(new HtmlView.Field("rules", content.rulesFor(id, session).label));
+                fields.add(new HtmlView.Field("status", content.missionStatusFor(id, session).label));
                 fields.add(linkedOne("facility", ContentType.FACILITY, content.facilityFor(id, session)));
                 fields.add(linked("agents", ContentType.AGENT, content.agentsFor(id, session)));
                 fields.add(linked("briefs", ContentType.BRIEF, content.briefsFor(id, session)));
