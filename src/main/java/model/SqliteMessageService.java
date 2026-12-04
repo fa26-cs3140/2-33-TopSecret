@@ -98,6 +98,21 @@ public class SqliteMessageService implements MessageService {
     }
 
     @Override
+    public boolean hasUnread(Session session) throws ProgramControlException {
+        require(access.canReadMessages(session));
+        String sql = "SELECT 1 FROM messages m JOIN agents a ON a.id = m.agent_id "
+                + "WHERE LOWER(a.name) = LOWER(?) AND m.read_at IS NULL LIMIT 1";
+        try (Connection connection = connect(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, session.getUsername());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        } catch (SQLException exception) {
+            throw new ProgramControlException("Unread messages could not be checked.", exception);
+        }
+    }
+
+    @Override
     public List<Message> inbox(Session session) throws ProgramControlException {
         require(access.canReadMessages(session));
         List<Message> messages = new ArrayList<>();

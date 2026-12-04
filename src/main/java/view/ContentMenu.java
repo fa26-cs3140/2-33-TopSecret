@@ -69,6 +69,7 @@ public class ContentMenu {
                 out.println("6) Create user\n7) Promote user\n8) Demote user");
             }
             if (messages != null && access.canSendMessage(session)) {
+                messages.showNotice(out, session);
                 out.println("9) Send a message\n10) My messages");
             }
             out.println("11) Missions\n12) Countries");

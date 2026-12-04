@@ -19,6 +19,14 @@ public class MessageMenu {
         this.messages = Objects.requireNonNull(messages, "messages cannot be null");
     }
 
+    public void showNotice(PrintStream out, Session session) {
+        try {
+            if (messages.hasUnread(session)) out.println("You have a new message.");
+        } catch (ProgramControlException exception) {
+            out.println("Error: " + exception.getMessage());
+        }
+    }
+
     /** Pick an agent, write the message, send it. */
     public void send(Scanner in, PrintStream out, Session session) {
         try {
@@ -61,6 +69,7 @@ public class MessageMenu {
             for (Message message : inbox) {
                 out.println(message.getCreatedAt().toString().replace('T', ' ')
                         + " | from " + message.getSender() + " | " + message.getBody());
+                if (message.getReadAt() == null) messages.markRead(message.getId(), session);
             }
         } catch (ProgramControlException exception) {
             out.println("Error: " + exception.getMessage());

@@ -26,6 +26,7 @@ public final class HttpWebServer implements WebServerController {
     private final HtmlView view = new HtmlView();
     private final MessageHtmlView messageView = new MessageHtmlView();
     private final WebFormData forms = new WebFormData();
+    private final MessageService messages;
     private final WebMessageHandler messageHandler;
     private final WebEditingHandler editingHandler;
     private final InetSocketAddress bindAddress;
@@ -45,6 +46,7 @@ public final class HttpWebServer implements WebServerController {
         this.content = content;
         this.editingHandler = new WebEditingHandler(content);
         this.bindAddress = bindAddress;
+        this.messages = messages;
         this.messageHandler = messages == null ? null : new WebMessageHandler(messages);
     }
 
@@ -125,11 +127,12 @@ public final class HttpWebServer implements WebServerController {
         // One navigation per request. The view is immutable, so each thread
         // renders its own user's menu from the same shared instance.
         Session session = username.isPresent() ? content.sessionFor(username.get()) : null;
+        var links = session == null ? List.<HtmlView.Link>of() : menuLinks(session);
         HtmlView chrome = session == null ? view
-                : view.withNav(session.getUsername(), menuLinks(session));
+                : view.withNav(session.getUsername(), links);
         if (messageHandler != null && path.startsWith("/messages")) {
             messageHandler.handle(exchange, path, session, token,
-                    messageView.withNav(session.getUsername(), menuLinks(session)));
+                    messageView.withNav(session.getUsername(), links));
             return;
         }
         if (requiredMethod == null) {
@@ -164,7 +167,7 @@ public final class HttpWebServer implements WebServerController {
             return;
         }
         switch (path) {
-            case "/menu" -> send(exchange, 200, chrome.menu(session.getUsername(), menuLinks(session)));
+            case "/menu" -> send(exchange, 200, chrome.menu(session.getUsername(), links));
             case "/content" -> {
                 Map<String, String> query = parameters(exchange.getRequestURI().getRawQuery());
                 ContentType type = contentType(query.get("type"));
@@ -259,20 +262,20 @@ public final class HttpWebServer implements WebServerController {
                 Session session = content.sessionFor(username.get());
                 return view.withNav(session.getUsername(), menuLinks(session));
             }
-        } catch (RuntimeException | CredentialException ignored) {
+        } catch (RuntimeException | CredentialException | ProgramControlException ignored) {
             return view;
         }
         return view;
     }
 
-    private List<HtmlView.Link> menuLinks(Session session) {
+    private List<HtmlView.Link> menuLinks(Session session) throws ProgramControlException {
         List<HtmlView.Link> links = new ArrayList<>();
         for (ContentType type : ContentType.values()) {
             links.add(new HtmlView.Link(type.table, "/content?type=" + type.table));
         }
         links.add(new HtmlView.Link("Search", "/search"));
         if (messageHandler != null) {
-            links.add(new HtmlView.Link("Messaging", "/messages"));
+            links.add(new HtmlView.Link(messages.hasUnread(session) ? "Messaging (new message)" : "Messaging", "/messages"));
         }
         if (content.canViewAudit(session)) {
             links.add(new HtmlView.Link("Review audit log", "/audit"));
