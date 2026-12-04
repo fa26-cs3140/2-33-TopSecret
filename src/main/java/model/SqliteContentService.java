@@ -352,6 +352,7 @@ public class SqliteContentService implements ContentService {
             if (!rowExists(connection, "agents", agentId)) {
                 throw new ProgramControlException("That agent does not exist.");
             }
+            requireAssignable(connection, missionId, agentId);
             // The composite primary key makes a repeat assignment a no-op rather
             // than an error, which is what a menu that lists every agent needs.
             try (PreparedStatement statement = connection.prepareStatement(
@@ -385,6 +386,12 @@ public class SqliteContentService implements ContentService {
             }
             if (!rowExists(connection, "agents", agentId)) {
                 throw new ProgramControlException("That agent does not exist.");
+            }
+            // A new mission is active, so only the agent's own status can refuse.
+            if (!agentStatus(connection, agentId).assignable()) {
+                throw new ProgramControlException("That agent is "
+                        + agentStatus(connection, agentId).label.toLowerCase(Locale.ENGLISH)
+                        + " and cannot be assigned to a mission.");
             }
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO missions (" + String.join(",", ContentType.MISSION.fields)
@@ -446,6 +453,21 @@ public class SqliteContentService implements ContentService {
             if (!columnExists(connection, "facilities", "country_id")) {
                 statement.executeUpdate("ALTER TABLE facilities ADD COLUMN country_id INTEGER NULL "
                         + "REFERENCES countries(id) ON DELETE RESTRICT");
+            }
+            // The rules and both statuses are enumerated columns with defaults.
+            // NOT NULL is allowed on an added column because a DEFAULT is given,
+            // so rows written before the column gain a defined value.
+            if (!columnExists(connection, "missions", "rules")) {
+                statement.executeUpdate("ALTER TABLE missions ADD COLUMN rules TEXT NOT NULL "
+                        + "DEFAULT '" + MissionRules.DEFAULT.name() + "'");
+            }
+            if (!columnExists(connection, "missions", "status")) {
+                statement.executeUpdate("ALTER TABLE missions ADD COLUMN status TEXT NOT NULL "
+                        + "DEFAULT '" + MissionStatus.DEFAULT.name() + "'");
+            }
+            if (!columnExists(connection, "agents", "status")) {
+                statement.executeUpdate("ALTER TABLE agents ADD COLUMN status TEXT NOT NULL "
+                        + "DEFAULT '" + AgentStatus.DEFAULT.name() + "'");
             }
             if (!columnExists(connection, "briefs", "mission_id")) {
                 statement.executeUpdate("ALTER TABLE briefs ADD COLUMN mission_id INTEGER NULL "
@@ -864,36 +886,182 @@ public class SqliteContentService implements ContentService {
 
     @Override
     public MissionRules rulesFor(int missionId, Session session) throws ProgramControlException {
-        throw new UnsupportedOperationException("rulesFor is not implemented yet.");
+        require(access.canReadContent(session));
+        try (Connection connection = connect()) {
+            String stored = enumColumn(connection, "missions", "rules", missionId);
+            if (stored == null) {
+                throw new ProgramControlException("That mission does not exist.");
+            }
+            return MissionRules.parse(stored).orElse(MissionRules.DEFAULT);
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The mission rules could not be read.", exception);
+        }
     }
 
     @Override
     public void setRules(int missionId, MissionRules rules, Session session)
             throws ProgramControlException {
-        throw new UnsupportedOperationException("setRules is not implemented yet.");
+        Objects.requireNonNull(rules, "rules cannot be null");
+        setMissionColumn(missionId, "rules", rules.name(), session);
     }
 
     @Override
     public MissionStatus missionStatusFor(int missionId, Session session)
             throws ProgramControlException {
-        throw new UnsupportedOperationException("missionStatusFor is not implemented yet.");
+        require(access.canReadContent(session));
+        try (Connection connection = connect()) {
+            String stored = enumColumn(connection, "missions", "status", missionId);
+            if (stored == null) {
+                throw new ProgramControlException("That mission does not exist.");
+            }
+            return MissionStatus.parse(stored).orElse(MissionStatus.DEFAULT);
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The mission status could not be read.", exception);
+        }
     }
 
     @Override
     public void setMissionStatus(int missionId, MissionStatus status, Session session)
             throws ProgramControlException {
-        throw new UnsupportedOperationException("setMissionStatus is not implemented yet.");
+        Objects.requireNonNull(status, "status cannot be null");
+        // Deactivating keeps the agents already assigned: a mission requires at
+        // least one agent, so emptying it here would break the older rule. Only
+        // new assignments are refused, and briefs are unaffected.
+        setMissionColumn(missionId, "status", status.name(), session);
     }
 
     @Override
     public AgentStatus agentStatusFor(int agentId, Session session) throws ProgramControlException {
-        throw new UnsupportedOperationException("agentStatusFor is not implemented yet.");
+        require(access.canReadContent(session));
+        try (Connection connection = connect()) {
+            String stored = enumColumn(connection, "agents", "status", agentId);
+            if (stored == null) {
+                throw new ProgramControlException("That agent does not exist.");
+            }
+            return AgentStatus.parse(stored).orElse(AgentStatus.DEFAULT);
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The agent status could not be read.", exception);
+        }
     }
 
     @Override
     public void setAgentStatus(int agentId, AgentStatus status, Session session)
             throws ProgramControlException {
-        throw new UnsupportedOperationException("setAgentStatus is not implemented yet.");
+        require(access.canCreateContent(session));
+        Objects.requireNonNull(status, "status cannot be null");
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            if (!rowExists(connection, "agents", agentId)) {
+                throw new ProgramControlException("That agent does not exist.");
+            }
+            if (!status.assignable()) {
+                // An inactive or dead agent holds no current assignments, so the
+                // ones they hold end here rather than on the next attempt to use
+                // them. A mission that would be left with no agents refuses the
+                // whole change: the trigger would abort the delete anyway, and
+                // the operator needs to know which mission to cover first.
+                int stranded = onlyAgentOfMission(connection, agentId);
+                if (stranded != 0) {
+                    throw new ProgramControlException("That agent is the only agent on mission "
+                            + stranded + ". Assign another agent to it, or make the mission "
+                            + "inactive, before changing this agent's status.");
+                }
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "DELETE FROM mission_agents WHERE agent_id = ?")) {
+                    statement.setInt(1, agentId);
+                    statement.executeUpdate();
+                }
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE agents SET status = ? WHERE id = ?")) {
+                statement.setString(1, status.name());
+                statement.setInt(2, agentId);
+                statement.executeUpdate();
+            }
+            record(connection, ContentType.AGENT, agentId, session, AuditEventType.UPDATE);
+            connection.commit();
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The agent status could not be saved.", exception);
+        }
+    }
+
+    /** One mission the agent is the sole assigned agent of, or 0 when there is none. */
+    private static int onlyAgentOfMission(Connection connection, int agentId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT mine.mission_id FROM mission_agents mine "
+                        + "WHERE mine.agent_id = ? AND (SELECT COUNT(*) FROM mission_agents all_of "
+                        + "WHERE all_of.mission_id = mine.mission_id) = 1 "
+                        + "ORDER BY mine.mission_id LIMIT 1")) {
+            statement.setInt(1, agentId);
+            try (ResultSet results = statement.executeQuery()) {
+                return results.next() ? results.getInt(1) : 0;
+            }
+        }
+    }
+
+    /**
+     * Refuse an assignment the statuses do not allow. An inactive mission takes
+     * on no further agents; an inactive or dead agent takes on no missions.
+     */
+    private static void requireAssignable(Connection connection, int missionId, int agentId)
+            throws SQLException, ProgramControlException {
+        MissionStatus mission = missionStatus(connection, missionId);
+        if (!mission.acceptsAssignments()) {
+            throw new ProgramControlException("That mission is "
+                    + mission.label.toLowerCase(Locale.ENGLISH)
+                    + " and cannot take on another agent.");
+        }
+        AgentStatus agent = agentStatus(connection, agentId);
+        if (!agent.assignable()) {
+            throw new ProgramControlException("That agent is "
+                    + agent.label.toLowerCase(Locale.ENGLISH)
+                    + " and cannot be assigned to a mission.");
+        }
+    }
+
+    private static MissionStatus missionStatus(Connection connection, int missionId)
+            throws SQLException {
+        return MissionStatus.parse(enumColumn(connection, "missions", "status", missionId))
+                .orElse(MissionStatus.DEFAULT);
+    }
+
+    private static AgentStatus agentStatus(Connection connection, int agentId) throws SQLException {
+        return AgentStatus.parse(enumColumn(connection, "agents", "status", agentId))
+                .orElse(AgentStatus.DEFAULT);
+    }
+
+    /** The stored text of an enumerated column, or null when the row is absent. */
+    private static String enumColumn(Connection connection, String table, String column, int id)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT " + column + " FROM " + table + " WHERE id = ?")) {
+            statement.setInt(1, id);
+            try (ResultSet results = statement.executeQuery()) {
+                return results.next() ? results.getString(1) : null;
+            }
+        }
+    }
+
+    /** Write one enumerated column of a mission, audited as an update. */
+    private void setMissionColumn(int missionId, String column, String value, Session session)
+            throws ProgramControlException {
+        require(access.canCreateContent(session));
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            if (!rowExists(connection, "missions", missionId)) {
+                throw new ProgramControlException("That mission does not exist.");
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE missions SET " + column + " = ? WHERE id = ?")) {
+                statement.setString(1, value);
+                statement.setInt(2, missionId);
+                statement.executeUpdate();
+            }
+            record(connection, ContentType.MISSION, missionId, session, AuditEventType.UPDATE);
+            connection.commit();
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The mission could not be updated.", exception);
+        }
     }
 
     private static boolean rowExists(Connection connection, String table, int id) throws SQLException {
