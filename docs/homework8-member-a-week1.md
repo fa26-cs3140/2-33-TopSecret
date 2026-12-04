@@ -125,3 +125,70 @@ decomposition candidate in homework 7's plan. It is still one, and this cycle
 adds three terminal screens to it. Splitting it while B and D hold open work in
 the same file would collide for no graded deliverable; it stays the first
 candidate for homework 9.
+
+## Task 3 - Design documents
+
+The three shared documents now have one generator, `docs/render-hw7-docs.cjs`,
+which C consolidated during homework 7; the older per-member scripts are
+two-line compatibility entry points that delegate to it. Members add content by
+appending to its `classes`, `erd` and `frames` arrays, which is how B added the
+mission-brief pages. A's content was appended the same way, so there is no
+second generator and no marker block to merge.
+
+- Class diagram: a page for the three enumerated types, the six service
+  operations, the assignment invariants and where the selectors are rendered.
+- ERD: a page for `missions.rules`, `missions.status` and `agents.status`, the
+  guarded `ALTER TABLE` migration, and why the last-agent trigger forces a
+  refusal rather than an emptied mission.
+- Wireframe: mission and agent detail pages showing rules and status, both edit
+  forms with their selects, the terminal screens, and the refusal outcomes.
+
+Verified after regenerating: every teammate page is still present, all 70
+classes under `src/main/java` appear on the class diagram, and the rendered
+PDFs grew from 5 to 6, 2 to 3 and 8 to 10 pages. The PDF files are each about a
+fifth smaller than the versions they replace, which is a compression difference
+from rendering on this machine, not lost content; the page counts above were
+read from the files to confirm that.
+
+## Task 4 - Tests and stubs
+
+| Commit | Specification | Tests |
+| --- | --- | --- |
+| `feat(model): add the mission rules, mission status and agent status types` | `MissionRulesTest`, `MissionStatusTest`, `AgentStatusTest` | 19 |
+| `test(hw8): specify mission rules, mission status and agent status rules` | `SqliteContentServiceStatusTest` | 24 |
+
+The three enums and their tests were committed together rather than as a red
+test followed by an implementation. An enum constant cannot be stubbed: writing
+the test first would have meant a commit that does not compile, which is worse
+evidence than a type delivered with its test. The behaviour those types govern
+is where the feature actually lives, and that has a genuine red commit: all 24
+tests in `SqliteContentServiceStatusTest` fail, each one reaching a named
+`UnsupportedOperationException` rather than a compilation error.
+
+The 24 cover: default rules and status on a new mission and agent; reading and
+changing each; the role check on every setter and the audit row each change
+writes; an unknown mission or agent; an inactive mission refusing a new agent
+while keeping the ones it had and still accepting a brief; reactivation
+restoring assignability; a non-active agent being unassignable; a status change
+ending the assignments an agent holds; that change being refused, with the
+mission named, when the agent is a mission's only agent; the same change
+succeeding once another agent covers that mission; reactivation not restoring
+old assignments; and a database written before the columns existed gaining them
+with defaults.
+
+## Task 5 - Week 1 check-in
+
+Done: review and backlog A1 to A8, refactoring order with four recorded
+decisions, all three design documents, the three types with their tests, and a
+red specification for the behaviour.
+
+State: 741 tests before this work, 5 failing, all C's pending week-two stubs.
+A's additions bring 43 tests, of which 24 are the red specification above.
+
+Week 2: the migration and the six operations; the two mission selectors and the
+agent selector on the web forms and record pages; the three terminal screens;
+documentation; and a system test against the built JAR.
+
+No blocking dependency. The one coordination point is recorded for D: feature h
+needs a history row written where `setAgentStatus` ends a current assignment,
+which after this work is the only place a `mission_agents` row is removed.
