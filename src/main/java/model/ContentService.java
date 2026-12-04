@@ -92,6 +92,31 @@ public interface ContentService {
      */
     List<ContentHit> search(String query, Session session) throws ProgramControlException;
 
+    /** The rules a mission runs under. */
+    MissionRules rulesFor(int missionId, Session session) throws ProgramControlException;
+
+    /** Change the rules a mission runs under. */
+    void setRules(int missionId, MissionRules rules, Session session) throws ProgramControlException;
+
+    /** Whether a mission is running. */
+    MissionStatus missionStatusFor(int missionId, Session session) throws ProgramControlException;
+
+    /**
+     * Change whether a mission is running. An inactive mission keeps the agents
+     * it already has and refuses new assignments.
+     */
+    void setMissionStatus(int missionId, MissionStatus status, Session session)
+            throws ProgramControlException;
+
+    /** Whether an agent is available for work. */
+    AgentStatus agentStatusFor(int agentId, Session session) throws ProgramControlException;
+
+    /**
+     * Change whether an agent is available for work. Moving an agent out of
+     * ACTIVE ends the assignments they hold, in the same transaction, because
+     * an inactive or dead agent holds none. The change is refused when ending
+     * one would leave a mission with no agents.
+     */
+    void setAgentStatus(int agentId, AgentStatus status, Session session)
+            throws ProgramControlException;
 }
-
-

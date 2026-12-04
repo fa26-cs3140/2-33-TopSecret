@@ -862,6 +862,40 @@ public class SqliteContentService implements ContentService {
         }
     }
 
+    @Override
+    public MissionRules rulesFor(int missionId, Session session) throws ProgramControlException {
+        throw new UnsupportedOperationException("rulesFor is not implemented yet.");
+    }
+
+    @Override
+    public void setRules(int missionId, MissionRules rules, Session session)
+            throws ProgramControlException {
+        throw new UnsupportedOperationException("setRules is not implemented yet.");
+    }
+
+    @Override
+    public MissionStatus missionStatusFor(int missionId, Session session)
+            throws ProgramControlException {
+        throw new UnsupportedOperationException("missionStatusFor is not implemented yet.");
+    }
+
+    @Override
+    public void setMissionStatus(int missionId, MissionStatus status, Session session)
+            throws ProgramControlException {
+        throw new UnsupportedOperationException("setMissionStatus is not implemented yet.");
+    }
+
+    @Override
+    public AgentStatus agentStatusFor(int agentId, Session session) throws ProgramControlException {
+        throw new UnsupportedOperationException("agentStatusFor is not implemented yet.");
+    }
+
+    @Override
+    public void setAgentStatus(int agentId, AgentStatus status, Session session)
+            throws ProgramControlException {
+        throw new UnsupportedOperationException("setAgentStatus is not implemented yet.");
+    }
+
     private static boolean rowExists(Connection connection, String table, int id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT 1 FROM " + table + " WHERE id = ?")) {
