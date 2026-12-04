@@ -34,7 +34,7 @@ public class SqliteAuditLogRepository implements AuditLogRepository {
 
     private static final String SELECT_ALL =
             "SELECT id, event_type, content_type, content_id, username, timestamp "
-                    + "FROM audit_log ORDER BY id DESC";
+                    + "FROM audit_log";
 
     private final Path databasePath;
 
@@ -81,20 +81,33 @@ public class SqliteAuditLogRepository implements AuditLogRepository {
 
     @Override
     public List<AuditLogEntry> getAllEntries() throws AuditLogException {
+        return query(SELECT_ALL + " ORDER BY id DESC", "");
+    }
+
+    @Override
+    public List<AuditLogEntry> findEntries(String username, boolean ascending) throws AuditLogException {
+        String filter = username.isBlank() ? "" : " WHERE username = ?";
+        String direction = ascending ? " ASC" : " DESC";
+        return query(SELECT_ALL + filter + " ORDER BY timestamp" + direction + ", id" + direction, username);
+    }
+
+    private List<AuditLogEntry> query(String sql, String username) throws AuditLogException {
         List<AuditLogEntry> entries = new ArrayList<>();
 
         try (Connection connection = connect();
-             Statement statement = connection.createStatement();
-             ResultSet results = statement.executeQuery(SELECT_ALL)) {
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (!username.isBlank()) statement.setString(1, username);
+            try (ResultSet results = statement.executeQuery()) {
 
-            while (results.next()) {
-                entries.add(new AuditLogEntry(
-                        results.getInt("id"),
-                        AuditEventType.valueOf(results.getString("event_type")),
-                        AuditContentType.valueOf(results.getString("content_type")),
-                        results.getInt("content_id"),
-                        results.getString("username"),
-                        LocalDateTime.parse(results.getString("timestamp"))));
+                while (results.next()) {
+                    entries.add(new AuditLogEntry(
+                            results.getInt("id"),
+                            AuditEventType.valueOf(results.getString("event_type")),
+                            AuditContentType.valueOf(results.getString("content_type")),
+                            results.getInt("content_id"),
+                            results.getString("username"),
+                            LocalDateTime.parse(results.getString("timestamp"))));
+                }
             }
         } catch (SQLException exception) {
             throw new AuditLogException("Audit log could not be read.", exception);

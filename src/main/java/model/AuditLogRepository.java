@@ -14,9 +14,7 @@ public interface AuditLogRepository {
     List<AuditLogEntry> getAllEntries() throws AuditLogException;
 
     /** Exact username (blank for all), ordered by timestamp and then ID. */
-    default List<AuditLogEntry> findEntries(String username, boolean ascending) throws AuditLogException {
-        throw new UnsupportedOperationException("Week two: filtered audit query");
-    }
+    List<AuditLogEntry> findEntries(String username, boolean ascending) throws AuditLogException;
 
     /** Convenience for callers: records an event that happened just now. */
     default void record(AuditEventType eventType, AuditContentType contentType, int contentId,

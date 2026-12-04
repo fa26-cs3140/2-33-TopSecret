@@ -206,7 +206,13 @@ public final class HttpWebServer implements WebServerController {
                 if (!content.canViewAudit(session)) {
                     send(exchange, 403, chrome.error("Administrator access required."));
                 } else {
-                    send(exchange, 200, chrome.audit(auditRows(content.audit(session))));
+                    var query = parameters(exchange.getRequestURI().getRawQuery());
+                    String usernameFilter = query.getOrDefault("username", "");
+                    String sort = query.getOrDefault("sort", "desc");
+                    if (!(sort.equals("asc") || sort.equals("desc"))) throw new IllegalArgumentException("Invalid sort");
+                    boolean ascending = sort.equals("asc");
+                    send(exchange, 200, chrome.audit(auditRows(content.audit(session, usernameFilter, ascending)),
+                            usernameFilter, ascending));
                 }
             }
             case "/search" -> {

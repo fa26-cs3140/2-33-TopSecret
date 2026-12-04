@@ -160,8 +160,17 @@ public final class HtmlView {
     }
 
     public String audit(List<AuditRow> entries) {
+        return audit(entries, "", false);
+    }
+
+    public String audit(List<AuditRow> entries, String username, boolean ascending) {
         Objects.requireNonNull(entries, "entries cannot be null");
         StringBuilder body = new StringBuilder("<h1>Audit log</h1>\n");
+        body.append("<form method='get' action='/audit'><label>Username <input name='username' value=\"")
+                .append(escape(username)).append("\"></label> <label>Date <select name='sort'>")
+                .append("<option value='desc'").append(ascending ? "" : " selected").append(">Newest first</option>")
+                .append("<option value='asc'").append(ascending ? " selected" : "").append(">Oldest first</option>")
+                .append("</select></label> <button>Apply</button></form>");
         if (entries.isEmpty()) {
             body.append("<p>No audit entries available.</p>\n");
         } else {

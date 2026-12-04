@@ -14,6 +14,8 @@ public interface ContentService {
     void delete(ContentType type, int id, Session session) throws ProgramControlException;
     List<AuditLogEntry> audit(Session session) throws ProgramControlException;
 
+    List<AuditLogEntry> audit(Session session, String username, boolean ascending) throws ProgramControlException;
+
     /** The briefs attached to that mission, newest id last. Empty when it has none. */
     List<ContentEntry> briefsFor(int missionId, Session session) throws ProgramControlException;
 

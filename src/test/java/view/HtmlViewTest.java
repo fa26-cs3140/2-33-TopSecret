@@ -87,7 +87,8 @@ class HtmlViewTest {
         assertTrue(html.contains("Ghost &amp; Co"));
         assertTrue(html.contains("READ"));
         assertTrue(html.contains("BRIEF"));
-        assertFalse(html.contains("<form"));
+        assertTrue(html.contains("name='username'"));
+        assertTrue(html.contains("value='desc' selected"));
     }
 
     @Test

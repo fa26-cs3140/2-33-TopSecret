@@ -112,6 +112,13 @@ public class ContentController implements WebEditingWorkflow {
         return content.audit(session);
     }
 
+    public List<AuditLogEntry> audit(Session session, String username, boolean ascending) throws ProgramControlException {
+        if (!canViewAudit(session)) {
+            throw new ProgramControlException("Access denied.");
+        }
+        return content.audit(session, username, ascending);
+    }
+
     @Override
     public WebEditForm newForm(ContentType type, Session session) throws ProgramControlException {
         requireEditor(session);
