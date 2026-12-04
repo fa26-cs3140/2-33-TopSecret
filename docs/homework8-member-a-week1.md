@@ -1,0 +1,127 @@
+# Homework 8 - Member A - Week 1
+
+Owner: Aarav. Date: December 4, 2026.
+
+Scope: the three features allocated to A in `homework8-plan.md` and confirmed in
+`homework8-week2-allocation.txt`, together with backlog item A1.
+
+- **a** - a mission rules selector: Moscow Rules or London Rules.
+- **b** - a mission status selector: Active or Inactive. An inactive mission
+  cannot have agents assigned to it, but can have briefs added.
+- **g** - an agent status selector: Active, Inactive or Dead. Inactive or dead
+  agents cannot have any current assignments and cannot be added to one.
+
+B owns c and f (delivered), C owns d and e, D owns h and i. This is a
+repository review and a proposed design; no team meeting or teammate signoff is
+claimed.
+
+## Baseline on this commit's parent
+
+`./gradlew clean build` at `f357263`: **741 tests, 5 failing.**
+
+All five failures are C's deliberate week-one stubs for features d and e, and
+none of them is mine to fix:
+
+| Failing test | Cause |
+| --- | --- |
+| `SqliteAuditLogRepositoryTest.filteredAuditUsesTimestampThenIdInBothDirections` | `UnsupportedOperationException: Week two: filtered audit query` |
+| `HttpWebMessagingSessionsSqliteTest.unreadLookupObservesAnotherSessionAndClearsAfterRead` | `UnsupportedOperationException: Week two: unread lookup` |
+| `HttpWebMessagingSessionsSqliteTest.nextAuthenticatedPageShowsDeliveryOnlyToRecipient` | notification UI not implemented |
+| `HttpWebMessagingSessionsSqliteTest.terminalInboxClearsNoticeOnNextMenuDisplay` | notification UI not implemented |
+| `HttpWebServerSqliteContentServiceTest.realCredentialsSeededSqliteReadsRolesAndAuditWorkOverHttp` | line 47 asserts `/audit?sort=sideways` is rejected; C's red spec for e, added in `40dc2ac`, inside a file A owns |
+
+The last one is worth naming precisely because it looks like a regression in A's
+own integration test and is not: the assertion is C's, the route it exercises is
+C's, and it will pass when C implements the allowlisted sort direction. A must
+not "fix" it. Method coverage could not be read from this build because the
+report is not written when the test task fails; it was 100% on the last green
+build and A's work does not reduce it.
+
+## Task 1 - Code review and backlog
+
+Reviewed `ContentType`, `SqliteContentService` (schema, `assignAgent`,
+`addMission`, `validate`), `SqliteMissionRepository`, `ContentService`,
+`ContentController`, `WebEditingHandler`, `HtmlView`, `HttpWebServer.recordPage`
+and `ContentMenu`.
+
+| ID | Priority | Finding and evidence | Acceptance |
+| --- | --- | --- | --- |
+| A1 | P0 | Neither selector exists. `missions` is `(id, title, brief, date)` and `agents` has no status column, so there is nothing to select. Existing databases must gain the columns with defined values, and `CREATE TABLE IF NOT EXISTS` cannot add a column to a table that exists. | Columns added by guarded `ALTER TABLE` with explicit defaults, verified against a database created before this change. |
+| A2 | P0 | "Inactive or dead agents cannot have any current assignments" cannot be satisfied today: no operation anywhere removes a `mission_agents` row. `grep "DELETE FROM mission_agents" src/main/java` returns nothing. Assignment is one-way. | One guarded operation that ends an agent's current assignments, used by the status change. |
+| A3 | P0 | `protect_last_mission_agent_delete` aborts any delete that would leave a mission with no agents. So an agent who is a mission's only agent cannot be deactivated and also lose that assignment: the two rules collide. | An explicit, stated rule for that case, enforced in one transaction and reported with the mission named. |
+| A4 | P0 | `addMission(values, facilityId, agentId, session)` writes the mission and its first agent together. A mission created inactive would violate rule b at the moment of creation. | New missions are created active; the status is changed afterwards. |
+| A5 | P1 | Putting `rules` and `status` in `ContentType.fields` changes the required value count for MISSION and AGENT. 35 call sites across 27 test files pass those lists, and three other members are committing to those files now. | A placement decision recorded with its cost, not taken by default. |
+| A6 | P1 | `validate` checks blankness, ISO dates and the shape of `_id` fields. It has no way to require that a value is one of a fixed set, so `rules = 'Londonn'` would persist silently. | Enumerated columns validated against their own type, rejected with a message naming the field. |
+| A7 | P1 | `recordPage` renders `type.fields` positionally and adds related values explicitly (the `country` row). A column outside `fields` is invisible until it is added the same way. | Rules and both statuses shown on the mission and agent pages. |
+| A8 | P2 | `ContentMenu.browse` numbers its extra options per type (6/7/8 for MISSION, 6 for FACILITY). The terminal has no screen for changing a status. | Terminal screens for the three selectors, numbered without disturbing existing options. |
+
+No defect in delivered work was found in A's area. A1 to A8 are consequences of
+adding the three selectors, found by reading the code the change touches.
+
+## Task 2 - Refactoring priorities and decisions
+
+Ordered by what the rest depends on.
+
+1. **P0 - Give the enumerated columns real types.** Three enums in `model`:
+   `MissionRules` (MOSCOW, LONDON), `MissionStatus` (ACTIVE, INACTIVE) and
+   `AgentStatus` (ACTIVE, INACTIVE, DEAD). A string column with a fixed set of
+   values and no type is what A6 describes; an enum makes the stored value, the
+   validation and the selector's options all derive from one declaration, so a
+   fourth agent status later is one line and not four.
+2. **P0 - One guarded operation for ending an assignment.** A2 means this has
+   to be written rather than reused. It will be the only place a
+   `mission_agents` row is removed, which also makes it the single hook D needs
+   for feature h: a persistent history has to be written where the current
+   assignment ends. Recorded here so D does not have to find it.
+3. **P1 - Reuse the existing mechanism for a control outside `fields`.**
+   `HtmlView.editForm` already renders a `<select>` for any `choices` key that
+   is not in `type.fields`; that is how a facility's country and a mission's
+   first agent are chosen today. The three selectors use it unchanged.
+4. **P1 - Extend the explicit-field pattern on the record page** rather than
+   adding a second display path, exactly as the `country` row does.
+
+### Decisions recorded
+
+**The selectors are not fields of `ContentType`.** This is the A5 decision and
+the least comfortable one. Modelling-wise they belong there: a status is an
+ordinary column of the record, unlike a facility's country, which is a foreign
+key and had to be nullable. Against that: `validate` requires every field in
+`ContentType.fields` to be present and non-blank, so adding two to MISSION and
+one to AGENT changes the contract at 35 call sites in 27 test files, 24 of the
+65 commits since A's last change are B's and 24 are D's, and both were pushing
+this week. A breaking change to the shared record contract in that window buys
+nothing a graded feature needs. The selectors therefore travel the path a
+facility's country already travels, and moving all four into `ContentType` as
+one coordinated change is proposed for homework 9, when it can be a refactor
+with nobody mid-feature rather than a collision.
+
+**Reading of rule b.** "Inactive missions cannot have agents assigned to it" is
+enforced as: the act of assigning an agent to an inactive mission is refused.
+Agents already assigned stay. The alternative reading - that an inactive
+mission holds no agents at all - contradicts the standing invariant that a
+mission requires at least one agent, which the trigger enforces and which
+`addMission` exists to satisfy. Briefs are explicitly still allowed, and that
+path is untouched.
+
+**Reading of rule g, and the A3 collision.** Setting an agent to Inactive or
+Dead ends that agent's current assignments in the same transaction, so the rule
+holds literally rather than being enforced only on the way in. Where ending one
+would leave a mission with no agents, the whole status change is refused and
+the message names that mission, because the mission invariant is older and the
+operator has two honest ways forward: assign another agent to that mission, or
+deactivate the mission first. Silently emptying a mission, or silently leaving
+a dead agent assigned, were both rejected.
+
+**Defaults.** Existing and new missions are `LONDON` and `ACTIVE`; existing and
+new agents are `ACTIVE`. Active is the only safe default, since the alternative
+would retroactively make every stored mission and agent unusable. `LONDON` as
+the rules default is an arbitrary choice between two equals, recorded here so
+it is not mistaken for a domain judgement.
+
+### Not attempted
+
+`ContentMenu` is the longest class in the view package and was named as a
+decomposition candidate in homework 7's plan. It is still one, and this cycle
+adds three terminal screens to it. Splitting it while B and D hold open work in
+the same file would collide for no graded deliverable; it stays the first
+candidate for homework 9.
