@@ -3,6 +3,9 @@ package view;
 import controller.ContentController;
 import controller.ProgramControlException;
 import model.AccessControl;
+import model.AgentStatus;
+import model.MissionRules;
+import model.MissionStatus;
 import model.AuthenticationService;
 import model.ContentEntry;
 import model.ContentHit;
@@ -163,9 +166,13 @@ public class ContentMenu {
                 out.println("5) Update entry");
                 if (type == ContentType.MISSION) {
                     out.println("6) Set mission facility\n7) Assign agent to mission\n8) Attach brief to mission");
+                    out.println("9) Set mission rules\n10) Set mission status");
                 }
                 if (type == ContentType.FACILITY) {
                     out.println("6) Set facility country");
+                }
+                if (type == ContentType.AGENT) {
+                    out.println("6) Set agent status");
                 }
             }
             String choice = prompt(in, out, "Choose: ");
@@ -187,6 +194,15 @@ public class ContentMenu {
                         }
                         if (type == ContentType.FACILITY) {
                             showFacilityCountry(entry.id(), out, session);
+                        }
+                        if (type == ContentType.MISSION) {
+                            out.println("Rules: " + content.rulesFor(entry.id(), session).label);
+                            out.println("Status: "
+                                    + content.missionStatusFor(entry.id(), session).label);
+                        }
+                        if (type == ContentType.AGENT) {
+                            out.println("Status: "
+                                    + content.agentStatusFor(entry.id(), session).label);
                         }
                         showRelated(type, entry.id(), out, session);
                         break;
@@ -224,10 +240,34 @@ public class ContentMenu {
                         out.println("Entry updated.");
                         showList(type, out, session);
                         break;
+                    case "9":
+                        if (type != ContentType.MISSION) {
+                            out.println("Please choose a displayed option.");
+                        } else if (!access.canCreateContent(session)) {
+                            out.println("Access denied.");
+                        } else {
+                            setMissionRules(in, out, session);
+                        }
+                        break;
+                    case "10":
+                        if (type != ContentType.MISSION) {
+                            out.println("Please choose a displayed option.");
+                        } else if (!access.canCreateContent(session)) {
+                            out.println("Access denied.");
+                        } else {
+                            setMissionStatus(in, out, session);
+                        }
+                        break;
                     case "6": case "7": case "8":
                         if (choice.equals("6") && type == ContentType.FACILITY) {
                             if (access.canCreateContent(session)) {
                                 setFacilityCountry(in, out, session);
+                            } else {
+                                out.println("Access denied.");
+                            }
+                        } else if (choice.equals("6") && type == ContentType.AGENT) {
+                            if (access.canCreateContent(session)) {
+                                setAgentStatus(in, out, session);
                             } else {
                                 out.println("Access denied.");
                             }
@@ -324,6 +364,95 @@ public class ContentMenu {
                 Integer.parseInt(agentText), session);
         out.println("Mission " + missionId + " added.");
         showMissionRelationships(missionId, out, session);
+    }
+
+    /** Choose one value of an enumerated column by its number. */
+    private String chooseValue(Scanner in, PrintStream out, String prompt, String[] names,
+                               String[] labels) {
+        out.println(prompt);
+        for (int index = 0; index < names.length; index++) {
+            out.println((index + 1) + ") " + labels[index]);
+        }
+        String answer = prompt(in, out, "Choose: ");
+        if (answer == null) {
+            return null;
+        }
+        try {
+            int picked = Integer.parseInt(answer.trim());
+            if (picked < 1 || picked > names.length) {
+                out.println("Please choose a displayed option.");
+                return null;
+            }
+            return names[picked - 1];
+        } catch (NumberFormatException exception) {
+            out.println("Please choose a displayed option.");
+            return null;
+        }
+    }
+
+    private void setMissionRules(Scanner in, PrintStream out, Session session)
+            throws ProgramControlException {
+        String id = prompt(in, out, "Mission ID: ");
+        if (id == null) {
+            return;
+        }
+        MissionRules[] all = MissionRules.values();
+        String[] names = new String[all.length];
+        String[] labels = new String[all.length];
+        for (int index = 0; index < all.length; index++) {
+            names[index] = all[index].name();
+            labels[index] = all[index].label;
+        }
+        String chosen = chooseValue(in, out, "Choose the rules this mission runs under:",
+                names, labels);
+        if (chosen == null) {
+            return;
+        }
+        content.setRules(Integer.parseInt(id), MissionRules.valueOf(chosen), session);
+        out.println("Mission rules updated.");
+    }
+
+    private void setMissionStatus(Scanner in, PrintStream out, Session session)
+            throws ProgramControlException {
+        String id = prompt(in, out, "Mission ID: ");
+        if (id == null) {
+            return;
+        }
+        MissionStatus[] all = MissionStatus.values();
+        String[] names = new String[all.length];
+        String[] labels = new String[all.length];
+        for (int index = 0; index < all.length; index++) {
+            names[index] = all[index].name();
+            labels[index] = all[index].label;
+        }
+        String chosen = chooseValue(in, out, "Choose the mission status:", names, labels);
+        if (chosen == null) {
+            return;
+        }
+        content.setMissionStatus(Integer.parseInt(id), MissionStatus.valueOf(chosen), session);
+        out.println("Mission status updated. An inactive mission keeps its agents "
+                + "and takes on no new ones.");
+    }
+
+    private void setAgentStatus(Scanner in, PrintStream out, Session session)
+            throws ProgramControlException {
+        String id = prompt(in, out, "Agent ID: ");
+        if (id == null) {
+            return;
+        }
+        AgentStatus[] all = AgentStatus.values();
+        String[] names = new String[all.length];
+        String[] labels = new String[all.length];
+        for (int index = 0; index < all.length; index++) {
+            names[index] = all[index].name();
+            labels[index] = all[index].label;
+        }
+        String chosen = chooseValue(in, out, "Choose the agent status:", names, labels);
+        if (chosen == null) {
+            return;
+        }
+        content.setAgentStatus(Integer.parseInt(id), AgentStatus.valueOf(chosen), session);
+        out.println("Agent status updated.");
     }
 
     /** A facility's country, read through the key so a rename shows here. */
