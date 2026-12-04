@@ -181,7 +181,10 @@ country or brief also shows the records connected to it.
 Each content type supports listing, reading by stable database ID and returning
 to the main menu. Administrators can add and update briefs, agents, facilities,
 missions and countries. Reading a facility shows the country it is in, and the
-facilities menu offers 6) Set facility country. Creating a mission asks for an existing facility and first agent;
+facilities menu offers 6) Set facility country. The missions menu also offers
+9) Set mission rules and 10) Set mission status, and the agents menu offers
+6) Set agent status; reading a mission prints its rules and status, and reading
+an agent prints its status. Creating a mission asks for an existing facility and first agent;
 all three records are saved together. Mission lists include each mission's date.
 Administrators can also review the audit log,
 create accounts, and promote or demote users. Recoverable errors return to the
@@ -324,3 +327,28 @@ Regenerate the HTML and PDF diagrams with:
 Chrome, Edge or Chromium is required. This single generator replaces the older
 incremental diagram scripts. Current source files determine the class index.
 Render the PDF pages for review with scripts/render-pdf-preview.ps1.
+
+
+MISSION RULES AND STATUSES
+
+A mission runs under Moscow Rules or London Rules and is Active or Inactive. An
+agent is Active, Inactive or Dead. All three appear on the record page and as a
+drop-down on the edit form, with the current value selected. A new mission is
+created under London Rules and Active and a new agent Active; the value is
+changed from the edit form or the terminal straight afterwards.
+
+What the statuses enforce:
+
+  An inactive mission takes on no further agents. It keeps the agents it
+  already has, and it still accepts briefs.
+
+  An inactive or dead agent cannot be assigned to a mission, and holds no
+  current assignments: setting that status ends the assignments the agent held.
+
+  Standing down an agent who is a mission's only agent is refused, and the
+  message names that mission, because a mission requires at least one agent.
+  Assign another agent to it, or make the mission inactive, first. The web form
+  reports this beside the form and saves nothing.
+
+Only administrators change a rules or status value. Standard users see all
+three. A value that names no option is rejected with the field named.

@@ -61,6 +61,8 @@ CONTENT TABLES
     title TEXT NOT NULL
     brief TEXT NOT NULL
     date TEXT NOT NULL
+    rules TEXT NOT NULL DEFAULT 'LONDON'
+    status TEXT NOT NULL DEFAULT 'ACTIVE'
 
   briefs
     id INTEGER PRIMARY KEY
@@ -87,6 +89,7 @@ CONTENT TABLES
     date_of_death TEXT NOT NULL
     notes TEXT NOT NULL
     facility_id INTEGER NOT NULL REFERENCES facilities(id) ON DELETE RESTRICT
+    status TEXT NOT NULL DEFAULT 'ACTIVE'
 
 Briefs are separate records that may be attached to a mission through the optional
 mission_id foreign key. They are seeded from the same file on first start. Blank strings represent
@@ -299,3 +302,38 @@ TESTS
       Repeated shutdown does not reopen released storage or revoke newer sessions.
 
 All test databases use temporary folders and do not alter data/missions.db.
+
+
+MISSION RULES AND STATUSES
+
+missions.rules holds a MissionRules name, MOSCOW or LONDON. missions.status
+holds a MissionStatus name, ACTIVE or INACTIVE. agents.status holds an
+AgentStatus name, ACTIVE, INACTIVE or DEAD. Each column stores the constant's
+name; the label a reader sees belongs to the enum, not the database.
+
+All three arrive by ALTER TABLE guarded by a column check, because
+CREATE TABLE IF NOT EXISTS cannot add a column to a table that already exists.
+NOT NULL is allowed on an added column when a DEFAULT is given, which is why
+rows written before this change hold LONDON and ACTIVE rather than null.
+
+The two statuses carry assignment rules, enforced in SqliteContentService
+rather than by a constraint, because they concern rows in mission_agents and
+not the column being written:
+
+  An inactive mission refuses a new agent. It keeps the agents it already has,
+  because a mission requires at least one agent and
+  protect_last_mission_agent_delete enforces that. Briefs are unaffected: an
+  inactive mission still accepts them.
+
+  An inactive or dead agent refuses assignment, and holds none. Moving an agent
+  out of ACTIVE deletes that agent's mission_agents rows in the same
+  transaction as the status change.
+
+  That delete would meet protect_last_mission_agent_delete if the agent were a
+  mission's only agent. Rather than let the trigger abort an otherwise valid
+  status change, the service looks for such a mission first and refuses the
+  whole change, naming it. The operator assigns another agent to that mission,
+  or makes the mission inactive, and tries again.
+
+setAgentStatus is the only place a mission_agents row is removed. A persistent
+assignment history (homework 8 feature h) needs its record written there.

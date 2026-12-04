@@ -165,3 +165,30 @@ ContentEntryTest and ContentTypeTest cover record values, field order and types.
 SqliteContentServiceSqliteAuditLogRepositoryTest covers real and mocked seed data, deterministic
 relationships, idempotent restart, rollback, missing files, foreign keys, triggers,
 cascading mission deletion, protected deletions, authorization and mutations.
+
+
+ENUMERATED PROPERTIES
+
+MissionRules (MOSCOW, LONDON), MissionStatus (ACTIVE, INACTIVE) and AgentStatus
+(ACTIVE, INACTIVE, DEAD) are model enums. Each declares the label a reader
+sees, a DEFAULT for rows that predate its column, and parse(String) returning
+an Optional, so a submitted value that names no constant is rejected rather
+than stored. MissionStatus.acceptsAssignments and AgentStatus.assignable state
+the assignment rules once, where the values are declared.
+
+  rulesFor / setRules(missionId, MissionRules, session)
+  missionStatusFor / setMissionStatus(missionId, MissionStatus, session)
+  agentStatusFor / setAgentStatus(agentId, AgentStatus, session)
+
+The three columns are not fields of ContentType. Every field named there is
+required non-blank by validation and is part of the value list that callers
+pass to add and update, so adding these would have changed that contract at 35
+call sites across 27 test files. They travel the path a facility's country
+travels instead: a column reached through its own service operations, offered
+on the edit form as a select, and shown on the record page as its own row.
+Moving all four into ContentType is a single coordinated change proposed for
+homework 9.
+
+Reading a mission or an agent does not audit the rules or status separately:
+reading the record already writes a READ row, and these are columns of that
+record. Every change writes an UPDATE row against the mission or the agent.

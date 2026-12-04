@@ -1,4 +1,26 @@
-Top Secret - Homework 7 release snapshot
+Top Secret - release snapshot
+
+December 4, 2026 - Homework 8 Member A: mission rules and statuses
+  Added MissionRules (Moscow/London), MissionStatus (Active/Inactive) and
+  AgentStatus (Active/Inactive/Dead) as model enums carrying their display
+  label, their default for existing rows and a parse that rejects anything
+  else. Added missions.rules, missions.status and agents.status by guarded
+  ALTER TABLE with defaults, so databases written earlier migrate.
+  Enforced the assignment rules in the model: an inactive mission refuses a new
+  agent while keeping the ones it has and still accepting briefs; an inactive
+  or dead agent cannot be assigned and holds no current assignments, so the
+  status change ends them; and that change is refused, naming the mission, when
+  the agent is a mission's only agent. addMission also refuses a non-active
+  first agent.
+  All three appear on the record page and as selects on the edit form with the
+  current value chosen, and in the terminal as missions 9/10 and agents 6.
+  A refusal from the assignment rules is reported beside the form rather than as
+  a server error.
+  setAgentStatus is now the only place a mission_agents row is removed, which is
+  where feature h needs its history row. See homework8-member-a-week1.md and
+  homework8-member-a-week2.md.
+
+Homework 7 release snapshot
 Updated November 20, 2026
 
 - Styled HTML and shared navigation/logout; no JavaScript or images.
