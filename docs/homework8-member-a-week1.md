@@ -192,3 +192,7 @@ documentation; and a system test against the built JAR.
 No blocking dependency. The one coordination point is recorded for D: feature h
 needs a history row written where `setAgentStatus` ends a current assignment,
 which after this work is the only place a `mission_agents` row is removed.
+
+---
+
+Week 2 delivery is recorded in `homework8-member-a-week2.md`.
