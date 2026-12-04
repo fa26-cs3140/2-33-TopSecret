@@ -195,6 +195,19 @@ class HttpWebServerSqliteContentServiceTest {
             assertEquals(MissionRules.MOSCOW, content.rulesFor(mission, admin));
             assertEquals(MissionStatus.INACTIVE, content.missionStatusFor(mission, admin));
 
+            // A bogus status is refused for either type, the same as bogus rules.
+            String third = get(client, base + "/edit?type=missions&id=" + mission).body();
+            assertEquals(400, post(client, base + "/update", "type=missions&id=" + mission
+                    + "&csrf=" + csrf(third) + "&title=Operation+Nightfall&brief=Watch+the+gate."
+                    + "&date=2026-12-04&rules=MOSCOW&status=PAUSED").statusCode());
+            assertEquals(MissionStatus.INACTIVE, content.missionStatusFor(mission, admin));
+
+            String nightjar = get(client, base + "/edit?type=agents&id=2").body();
+            assertEquals(400, post(client, base + "/update", "type=agents&id=2&csrf="
+                    + csrf(nightjar) + "&name=Nightjar&date_of_birth=1940-06-01"
+                    + "&date_of_death=&notes=Berlin.&facility_id=1&status=RETIRED").statusCode());
+            assertEquals(AgentStatus.ACTIVE, content.agentStatusFor(2, admin));
+
             // An agent's status is shown and changed the same way.
             String agent = get(client, base + "/record?type=agents&id=2").body();
             assertTrue(agent.contains("<th scope=\"row\">status</th>"), agent);
