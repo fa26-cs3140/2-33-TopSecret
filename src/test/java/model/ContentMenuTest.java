@@ -56,6 +56,8 @@ class ContentMenuTest {
                 new ContentEntry(7, List.of("Operation Nightfall", "Read the signal.", "2026-10-31"))));
         when(service.read(ContentType.MISSION, 7, reader)).thenReturn(
                 new ContentEntry(7, List.of("Operation Nightfall", "Read the signal.", "2026-10-31")));
+        when(service.rulesFor(7, reader)).thenReturn(MissionRules.LONDON);
+        when(service.missionStatusFor(7, reader)).thenReturn(MissionStatus.ACTIVE);
 
         String listOutput = run(missionsOption + "\n1\n4\n", reader);
         String detailOutput = run(missionsOption + "\n2\n7\n4\n", reader);
@@ -89,6 +91,8 @@ class ContentMenuTest {
         Session reader = new Session("reader", Role.STANDARD);
         when(service.read(ContentType.MISSION, 7, reader)).thenReturn(
                 new ContentEntry(7, List.of("Nightfall", "Mission text", "2026-11-05")));
+        when(service.rulesFor(7, reader)).thenReturn(MissionRules.LONDON);
+        when(service.missionStatusFor(7, reader)).thenReturn(MissionStatus.ACTIVE);
         when(service.facilityFor(7, reader)).thenReturn(Optional.of(
                 new ContentEntry(2, List.of("North Office", "NO"))));
         when(service.agentsFor(7, reader)).thenReturn(List.of(
@@ -472,5 +476,97 @@ class ContentMenuTest {
 
         assertFalse(output.contains("6) Set facility country"), output);
         assertTrue(output.contains("Please choose a displayed option."), output);
+    }
+
+    /* Homework 8 Member A: the rules and status screens. */
+
+    @Test
+    void theMissionsMenuOffersTheRulesAndStatusScreens() throws Exception {
+        String output = run("11\nq\n4\n4\n", admin);
+
+        assertTrue(output.contains("9) Set mission rules"), output);
+        assertTrue(output.contains("10) Set mission status"), output);
+    }
+
+    @Test
+    void theAgentsMenuOffersTheStatusScreen() throws Exception {
+        String output = run("2\nq\n4\n4\n", admin);
+
+        assertTrue(output.contains("6) Set agent status"), output);
+    }
+
+    @Test
+    void readingAMissionPrintsItsRulesAndStatus() throws Exception {
+        when(service.read(ContentType.MISSION, 7, admin))
+                .thenReturn(new ContentEntry(7, List.of("Nightfall", "Text", "2026-12-04")));
+        when(service.rulesFor(7, admin)).thenReturn(MissionRules.MOSCOW);
+        when(service.missionStatusFor(7, admin)).thenReturn(MissionStatus.INACTIVE);
+
+        String output = run("11\n2\n7\n4\n4\n", admin);
+
+        assertTrue(output.contains("Rules: Moscow Rules"), output);
+        assertTrue(output.contains("Status: Inactive"), output);
+    }
+
+    @Test
+    void readingAnAgentPrintsItsStatus() throws Exception {
+        when(service.read(ContentType.AGENT, 3, admin))
+                .thenReturn(new ContentEntry(3, List.of("Ghost", "1990-01-01", "", "", "1")));
+        when(service.agentStatusFor(3, admin)).thenReturn(AgentStatus.DEAD);
+
+        String output = run("2\n2\n3\n4\n4\n", admin);
+
+        assertTrue(output.contains("Status: Dead"), output);
+    }
+
+    @Test
+    void anAdministratorSetsTheMissionRulesFromTheTerminal() throws Exception {
+        String output = run("11\n9\n7\n1\n4\n4\n", admin);
+
+        verify(service).setRules(7, MissionRules.MOSCOW, admin);
+        assertTrue(output.contains("Mission rules updated."), output);
+    }
+
+    @Test
+    void anAdministratorSetsTheMissionStatusFromTheTerminal() throws Exception {
+        String output = run("11\n10\n7\n2\n4\n4\n", admin);
+
+        verify(service).setMissionStatus(7, MissionStatus.INACTIVE, admin);
+        assertTrue(output.contains("Mission status updated."), output);
+    }
+
+    @Test
+    void anAdministratorSetsTheAgentStatusFromTheTerminal() throws Exception {
+        String output = run("2\n6\n3\n3\n4\n4\n", admin);
+
+        verify(service).setAgentStatus(3, AgentStatus.DEAD, admin);
+        assertTrue(output.contains("Agent status updated."), output);
+    }
+
+    @Test
+    void aChoiceOutsideTheListChangesNothing() throws Exception {
+        String output = run("2\n6\n3\n9\n4\n4\n", admin);
+
+        verify(service, never()).setAgentStatus(anyInt(), any(), any());
+        assertTrue(output.contains("Please choose a displayed option."), output);
+    }
+
+    @Test
+    void theRulesAndStatusScreensAreNotOfferedForOtherTypes() throws Exception {
+        String output = run("1\n9\n4\n4\n", admin);
+
+        assertFalse(output.contains("9) Set mission rules"), output);
+        verify(service, never()).setRules(anyInt(), any(), any());
+    }
+
+    @Test
+    void aFailureFromTheModelIsReportedWithoutLeavingTheMenu() throws Exception {
+        doThrow(new ProgramControlException("That agent is the only agent on mission 7."))
+                .when(service).setAgentStatus(3, AgentStatus.DEAD, admin);
+
+        String output = run("2\n6\n3\n3\n4\n4\n", admin);
+
+        assertTrue(output.contains("Error: That agent is the only agent on mission 7."), output);
+        assertTrue(output.contains("Goodbye."), output);
     }
 }
