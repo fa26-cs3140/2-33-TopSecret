@@ -127,10 +127,15 @@ class HttpWebServerTest {
                 new ContentEntry(4, List.of("Ghost", "1992-11-22", "", "", "2"))));
         when(content.briefsFor(7, admin)).thenReturn(List.of(
                 new ContentEntry(9, List.of("<Signal>", "2026-11-04", "Details"))));
+        // The detail page also reads the mission's rules and status.
+        when(content.rulesFor(7, admin)).thenReturn(MissionRules.MOSCOW);
+        when(content.missionStatusFor(7, admin)).thenReturn(MissionStatus.INACTIVE);
 
         HttpResponse<String> response = request("GET", "/record?type=missions&id=7", cookie, null, null);
 
         assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Moscow Rules"), response.body());
+        assertTrue(response.body().contains("Inactive"), response.body());
         assertTrue(response.body().contains("<th scope=\"row\">facility</th>"));
         assertTrue(response.body().contains("<th scope=\"row\">agents</th>"));
         assertTrue(response.body().contains("<th scope=\"row\">briefs</th>"));
