@@ -214,6 +214,74 @@ const frames = [
 ];
 frames.push(frame('Member C proposed screens', '<h2>Signed-in navigation</h2><div class="mock">[Messaging (new message)]</div><h2>Terminal menu</h2><div class="mock">You have a new message.<br>[View inbox]</div><p>Show the notice while the recipient has unread messages.</p><h2>Administrator audit log</h2><div class="mock">Username [________] &nbsp; Date [Newest first / Oldest first] &nbsp; [Apply]</div><p>A blank username includes all users. Keep the selected filter visible above the results.</p>'));
 frames.push(frame('Mission briefs - Homework 8 Member B', '<h2>GET /record?type=missions&amp;id=1</h2><div class="mock">Mission: Nightfall<br>Facility: [North]<br>Agents: [Ghost]<br>Briefs: [Gate report], [...]<br>[Edit record - admin] &nbsp; [Add brief - admin]<br>[Download briefs (JSON) - signed-in users]</div><h2>Add brief</h2><p>GET /new?type=briefs&amp;mission_id=1 opens the shared brief form.</p><div class="mock">Title: [Gate report________]<br>Date: [2026-11-23]<br>Text: [multiline text area]<br>mission_id: [1. Nightfall (2026-11-23) v]<br>[Save] &nbsp; [Cancel back to mission]</div><p>POST /create includes mission_id and the session CSRF token. Saving atomically creates the linked brief and redirects to its selected mission. Validation errors retain input and mission selection. Blank mission permits an unlinked brief.</p><h2>Download briefs</h2><p>GET /mission-briefs?mission_id=1 returns mission-1-briefs.json as an application/json UTF-8 attachment. Each record contains id, mission_id, title, date and text. Only briefs attached to this mission appear, in ID order. No briefs produces an empty array.</p><p>Missing mission: 404. Invalid ID/extra parameters: 400. Expired or missing session: redirect to login. Standard users may download but may not create briefs.</p>'));
+// Homework 8 Member A: features a (mission rules), b (mission status) and
+// g (agent status). Appended so the shared generator keeps one source.
+classes.push(diagram('System classes - mission and agent status', 'Homework 8 Member A: features a, b and g. Enumerated columns are typed; the existing form and record paths are reused.',
+    box(30, 130, 540, 'MissionRules / MissionStatus / AgentStatus', [
+        'MissionRules: MOSCOW, LONDON',
+        'MissionStatus: ACTIVE, INACTIVE',
+        'AgentStatus: ACTIVE, INACTIVE, DEAD',
+        'Each: label for display, DEFAULT for stored rows,',
+        '  parse(String): Optional<T> for submitted values',
+        'MissionStatus.acceptsAssignments / AgentStatus.assignable',
+    ]) + box(650, 130, 540, 'ContentService / SqliteContentService', [
+        '+ rulesFor / setRules(missionId, MissionRules)',
+        '+ missionStatusFor / setMissionStatus(missionId, ..)',
+        '+ agentStatusFor / setAgentStatus(agentId, ..)',
+        'Reads audit a READ; changes audit an UPDATE',
+        'Setters require the content-creating role',
+    ]) + arrow('M570 250H650', 'typed values', 583, 235) +
+    box(30, 420, 540, 'Assignment invariants (SqliteContentService)', [
+        'assignAgent refuses an inactive mission',
+        'assignAgent refuses a non-active agent',
+        'setAgentStatus out of ACTIVE ends current',
+        '  assignments in the same transaction',
+        'Refused when that would empty a mission,',
+        '  naming the mission; status then unchanged',
+    ]) + box(650, 420, 540, 'WebEditingHandler / HtmlView / ContentMenu', [
+        'choices() supplies rules and status options',
+        'editForm renders a select for a choices key',
+        '  outside ContentType.fields, as country does',
+        'recordPage adds Rules / Status rows explicitly',
+        'ContentMenu: mission 9/10, agent 6 screens',
+    ]) + arrow('M300 420V193', 'enforced on write', 313, 330) +
+    arrow('M920 420V193', 'reads and writes', 933, 330),
+    'HW8 A: no value object; the selectors are columns reached through the service, so ContentType.fields is unchanged.'));
+
+erd.push(diagram('Database ERD - mission rules and statuses', 'Homework 8 Member A: two mission columns and one agent column, added to existing databases by guarded ALTER TABLE.',
+    box(30, 115, 540, 'missions (migrated)', [
+        'PK id INTEGER; title TEXT NN',
+        'brief TEXT NN; date TEXT NN',
+        'rules TEXT NN DEFAULT \'LONDON\'',
+        'status TEXT NN DEFAULT \'ACTIVE\'',
+        'Values are MissionRules / MissionStatus names',
+    ]) + box(650, 115, 540, 'agents (migrated)', [
+        'PK id INTEGER; name TEXT NN',
+        'date_of_birth / date_of_death / notes TEXT NN',
+        'FK facility_id -> facilities.id ON DELETE RESTRICT',
+        'status TEXT NN DEFAULT \'ACTIVE\'',
+        'Values are AgentStatus names',
+    ]) +
+    box(30, 420, 540, 'mission_agents (unchanged shape)', [
+        'PK (mission_id, agent_id)',
+        'The only current-assignment record',
+        'protect_last_mission_agent_delete aborts a',
+        '  delete that would leave a mission agentless',
+        'Rows are removed only by setAgentStatus',
+    ]) + box(650, 420, 540, 'Why ALTER TABLE', [
+        'CREATE TABLE IF NOT EXISTS cannot add a column',
+        '  to a table that already exists',
+        'Each column is added when columnExists is false,',
+        '  as briefs.mission_id and facilities.country_id were',
+        'NOT NULL is permitted because a DEFAULT is given',
+    ]) + arrow('M570 500H650', '', 0, 0) +
+    '<text x="30" y="700">An inactive mission keeps its agents and refuses new assignments; it still accepts briefs.</text>' +
+    '<text x="30" y="735">An inactive or dead agent holds no current assignments: the status change deletes its mission_agents rows.</text>' +
+    '<text x="30" y="770">That delete meets the last-agent trigger, so the status change is refused instead of emptying a mission.</text>',
+    'HW8 A: no new table. Feature h (D) needs a separate history row written where setAgentStatus ends an assignment.'));
+
+frames.push(frame('Mission and agent status - Homework 8 Member A', '<h2>GET /record?type=missions&amp;id=1</h2><div class="mock">Title: Operation Nightfall<br>Brief: Watch the north gate.<br>Date: 2026-12-04<br>Rules: London Rules<br>Status: Active<br>Facility: [Blackwood Annex]<br>Agents: [Cardinal]<br>Briefs: [Gate report]<br>[Edit record - admin] &nbsp; [Add brief - admin] &nbsp; [Download briefs (JSON)]</div><h2>GET /edit?type=missions&amp;id=1</h2><div class="mock">title: [Operation Nightfall__]<br>brief: [multiline text area]<br>date: [2026-12-04]<br>rules: [London Rules v]<br>status: [Active v]<br>[Save] &nbsp; [Cancel]</div><p>Both selects list every value of their type with the current one preselected. They also appear on the new-mission form, where a mission is created active under London Rules unless another value is chosen.</p><h2>GET /record?type=agents&amp;id=1 and its edit form</h2><div class="mock">Name: Cardinal<br>Birth date: 1931-02-14<br>Status: Active<br>Facility: [Blackwood Annex]<br>Missions: [Operation Nightfall]</div><div class="mock">status: [Active v] &nbsp; (Active / Inactive / Dead)</div><h2>Outcomes</h2><ul><li>Assigning an agent to an inactive mission is refused; the mission keeps its agents and still accepts briefs.</li><li>Assigning an inactive or dead agent is refused.</li><li>Setting an agent inactive or dead ends that agent\'s current assignments.</li><li>That change is refused, naming the mission, when the agent is a mission\'s only agent. Assign another agent or deactivate the mission first.</li><li>An unknown value in a submitted selector is rejected with the field named; nothing is saved.</li><li>Standard users may read rules and statuses and may not change them.</li></ul><h2>Terminal</h2><p>Missions menu: 9) Set mission rules, 10) Set mission status. Agents menu: 6) Set agent status. Reading a mission or an agent prints its rules and status.</p>'));
+
 const css = `@page{size:A3 landscape;margin:0}html,body{margin:0;font-family:Arial,sans-serif;color:#18334f}svg{display:block;width:420mm;height:297mm;break-after:page;break-inside:avoid}svg:last-child{break-after:auto}text{font:17px Arial,sans-serif;fill:#18334f}.title{font-size:27px;font-weight:bold}.box-title{font-size:19px;font-weight:bold}.label{font-size:15px}`;
 const frameCss = `@page{size:A4;margin:16mm}body{font:15px/1.5 Arial,sans-serif;color:#18334f;margin:0}section{break-after:page}section:last-child{break-after:auto}h1{font-size:24px;margin:0 0 16px}h2{font-size:18px;margin:22px 0 10px}nav{font-size:12px;background:#edf2f8;padding:10px}p{margin:14px 0}.mock{border:1px solid #25476a;background:#f4f7fb;padding:18px;line-height:1.9}table{border-collapse:collapse;width:100%}td,th{border:1px solid #25476a;padding:9px;text-align:left}li{margin-bottom:8px}`;
 for (const [name, body, style] of [['SystemClasses', classes.join(''), css], ['DatabaseERD', erd.join(''), css], ['WebWireframes', frames.join(''), frameCss]]) {
