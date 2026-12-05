@@ -126,7 +126,8 @@ class WebMessageHandlerTest {
         assertEquals(400, request("GET", "/messages/view?id=x", cookie, null).statusCode());
         assertEquals(400, request("GET", "/messages/view", cookie, null).statusCode());
         assertEquals(400, request("POST", "/messages/open", cookie, "id=7&csrf=bad").statusCode());
-        verifyNoInteractions(messages);
+        verify(messages, atLeastOnce()).hasUnread(ghost);
+        verifyNoMoreInteractions(messages);
     }
 
     @Test

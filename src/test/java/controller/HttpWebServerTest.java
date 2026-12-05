@@ -159,7 +159,7 @@ class HttpWebServerTest {
         String menu = request("GET", "/menu", cookie, null, null).body();
         assertFalse(menu.contains("href=\"/audit\""));
         verify(content, times(3)).sessionFor("agent");
-        verify(content, times(1)).audit(admin);
+        verify(content, times(1)).audit(admin, "", false);
     }
 
     @Test

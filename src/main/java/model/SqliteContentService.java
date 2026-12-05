@@ -259,6 +259,16 @@ public class SqliteContentService implements ContentService {
     }
 
     @Override
+    public List<AuditLogEntry> audit(Session session, String username, boolean ascending) throws ProgramControlException {
+        require(access.canViewAuditLog(session));
+        try {
+            return auditLog.findEntries(username, ascending);
+        } catch (AuditLogException exception) {
+            throw new ProgramControlException(exception.getMessage(), exception);
+        }
+    }
+
+    @Override
     public List<ContentEntry> briefsFor(int missionId, Session session) throws ProgramControlException {
         return related(ContentType.BRIEF,
                 "SELECT * FROM briefs WHERE mission_id = ? ORDER BY id",

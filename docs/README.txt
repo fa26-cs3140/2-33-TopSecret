@@ -24,8 +24,10 @@ return 404; missing/expired sessions return to login.
 Member B's c/f implementation was delivered early in week one and remains its
 six-point quarter of the total allocation. Week two adds regression review and
 packaged creation/edit/export persistence testing for those same features.
-The remaining blocks are not implemented. Member C's merged week-one contracts
-currently leave five full-suite failures; see the week-two report for details.
+Member C delivered recipient-only unread notices on the next signed-in page
+or terminal menu. Opening a web message or displaying it in the terminal inbox
+clears its unread state. Administrators can filter the web audit by exact
+username and choose oldest or newest first. See homework8-member-c-week2.md.
 
 Top Secret is an authenticated terminal and web application for intelligence
 briefs, agents, facilities, missions and agent messages. The terminal lets

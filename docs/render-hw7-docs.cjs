@@ -57,7 +57,7 @@ const classes = [
             'Enforces AccessControl and relationship integrity',
             'Content mutation + audit write in one transaction',
         ]) + box(650, 665, 540, 'AuditLogRepository / SqliteAuditLogRepository', [
-            'Planned: findEntries(username, ascending)',
+            '+ findEntries(username, ascending)',
             'AuditLogEntry: event, content, ID, user, timestamp',
             'READ / CREATE / UPDATE / DELETE events',
             'Content types plus SESSION; no messaging audit',
@@ -110,7 +110,7 @@ const classes = [
             '+ inbox(session): List<Message>',
             '+ message(id, session): Optional<Message>',
             '+ markRead(id, session): boolean',
-            'Planned: hasUnread(session) for web and terminal',
+            '+ hasUnread(session) for web and terminal',
         ]) + arrow('M570 200H650', 'uses', 590, 185) +
         box(30, 405, 540, 'MessageHtmlView', [
             '+ inbox / compose / detail / error / withNav',
@@ -129,7 +129,7 @@ const classes = [
             'Terminal reading does not change web read state',
         ]) + box(650, 695, 540, 'Message <<immutable>>', [
             'id, agentId, agentName, sender, body, createdAt',
-            'readAt: nullable timestamp of the first web open',
+            'readAt: nullable timestamp of the first web open or terminal inbox display',
         ]) + arrow('M920 561V695', 'returns', 936, 644),
         'Expiry and revocation reject messaging before reads or writes. Read state persists across server restarts.'),
 ];
@@ -192,11 +192,11 @@ const erd = [
         '<text x="435" y="780">Triggers protect a mission\'s facility and last agent.</text>',
         'HW8 B: addBrief inserts briefs.mission_id + CREATE audit atomically. No migration; mission delete sets FK to NULL.'),
     diagram('Database ERD - messages, audit and web sessions', 'All tables share data/missions.db; credentials and roles remain in data/credentials.cip.',
-        box(30, 115, 540, 'messages', ['PK id INTEGER AUTOINCREMENT', 'FK agent_id INTEGER NN -> agents.id', 'sender TEXT NN; body TEXT NN', 'created_at TEXT NN (ISO local date/time)', 'read_at TEXT NULL (first web open)']) +
+        box(30, 115, 540, 'messages', ['PK id INTEGER AUTOINCREMENT', 'FK agent_id INTEGER NN -> agents.id', 'sender TEXT NN; body TEXT NN', 'created_at TEXT NN (ISO local date/time)', 'read_at TEXT NULL (first web open or terminal inbox display)']) +
         box(650, 115, 540, 'agents (referenced content entity)', ['One agent receives zero or more messages', 'Deleting an agent cascades to its messages', 'Inbox ownership: case-insensitive name = username', 'No foreign key to the external credential file']) + arrow('M570 230H650', 'agent', 588, 215) +
-        box(30, 435, 540, 'audit_log', ['PK id INTEGER AUTOINCREMENT', 'event_type TEXT NN; content_type TEXT NN', 'content_id INTEGER NN; username TEXT NN', 'timestamp TEXT NN (planned sort, then id)', 'READ / CREATE / UPDATE / DELETE', 'No FK: history survives deletion; SESSION uses ID 0']) +
+        box(30, 435, 540, 'audit_log', ['PK id INTEGER AUTOINCREMENT', 'event_type TEXT NN; content_type TEXT NN', 'content_id INTEGER NN; username TEXT NN', 'timestamp TEXT NN (date sort, then id)', 'READ / CREATE / UPDATE / DELETE', 'No FK: history survives deletion; SESSION uses ID 0']) +
         box(650, 435, 540, 'web_sessions', ['PK token TEXT (random 256-bit, base64url)', 'username TEXT NN', 'created_at INTEGER NN (epoch milliseconds)', 'last_seen INTEGER NN (epoch milliseconds)', 'No FK: usernames refer to credential file accounts', 'Terminal admins list and revoke full issued tokens']) +
-        '<text x="30" y="750">Planned indicator uses read_at IS NULL for the signed-in recipient.</text>' +
+        '<text x="30" y="750">Unread indicator uses read_at IS NULL for the signed-in recipient.</text>' +
         '<text x="30" y="785">Sessions expire after >30 idle minutes; activity refreshes last_seen. Logout/revocation/stop remove sessions.</text>',
         'Messages are excluded from audit. Content writes and their audit rows commit atomically; session revocation is audited separately.'),
 ];
@@ -212,7 +212,7 @@ const frames = [
     frame('Compose a message', '<h2>GET /messages/new - New message</h2><div class="mock">To: [Select an agent v]<br><br>Message: [multiline text area]<br><br>[Send message] &nbsp; [Cancel]</div><p>The dropdown lists the current agents. Sending is available to standard users and administrators.</p><p>POST /messages/send checks a valid recipient, nonblank text (at most 4096 characters), exact form fields and the session CSRF token. Sender identity comes from the signed-in account.</p><p>Success redirects to the sender\'s inbox. Recipients see the new message as Unread; the sender has no special access to the recipient\'s inbox.</p><p>Expired/revoked sessions return to login without sending or marking a message. After signing in again, reload the form to obtain the new session\'s CSRF token.</p><p>All message text and names are escaped. Messaging creates no audit entries.</p>'),
     frame('Search, audit and request outcomes', '<h2>GET /search</h2><div class="mock">Search every record: [phrase________] [Search]<br>Results: [missions: Nightfall], [briefs: Gate report]</div><p>Search includes every text field. Empty results show "No matches." Each result links to its record.</p><h2>GET /audit - administrators only</h2><p>Rows: timestamp | username | event | content type | ID. Newest first. Includes content access/changes and terminal session revocations.</p><h2>Request outcomes</h2><ul><li>Missing, expired or revoked session: 303 to login.</li><li>Invalid forms or CSRF: 400; admin-only requests by standard users: 403.</li><li>Missing/foreign message or unknown record: 404.</li><li>Wrong method: 405; oversized form: 413; storage failure: generic 500.</li></ul><h2>Terminal session administration</h2><p>Admin menu option 14 lists username, full issued token, creation time and last activity. Enter the full token to revoke it. The next browser request must log in again.</p>'),
 ];
-frames.push(frame('Member C proposed screens', '<h2>Signed-in navigation</h2><div class="mock">[Messaging (new message)]</div><h2>Terminal menu</h2><div class="mock">You have a new message.<br>[View inbox]</div><p>Show the notice while the recipient has unread messages.</p><h2>Administrator audit log</h2><div class="mock">Username [________] &nbsp; Date [Newest first / Oldest first] &nbsp; [Apply]</div><p>A blank username includes all users. Keep the selected filter visible above the results.</p>'));
+frames.push(frame('Message notices and audit filters', '<h2>Signed-in navigation</h2><div class="mock">[Messaging (new message)]</div><h2>Terminal menu</h2><div class="mock">You have a new message.<br>[View inbox]</div><p>Show the notice while the recipient has unread messages.</p><h2>Administrator audit log</h2><div class="mock">Username [________] &nbsp; Date [Newest first / Oldest first] &nbsp; [Apply]</div><p>A blank username includes all users. Keep the selected filter visible above the results.</p>'));
 frames.push(frame('Mission briefs - Homework 8 Member B', '<h2>GET /record?type=missions&amp;id=1</h2><div class="mock">Mission: Nightfall<br>Facility: [North]<br>Agents: [Ghost]<br>Briefs: [Gate report], [...]<br>[Edit record - admin] &nbsp; [Add brief - admin]<br>[Download briefs (JSON) - signed-in users]</div><h2>Add brief</h2><p>GET /new?type=briefs&amp;mission_id=1 opens the shared brief form.</p><div class="mock">Title: [Gate report________]<br>Date: [2026-11-23]<br>Text: [multiline text area]<br>mission_id: [1. Nightfall (2026-11-23) v]<br>[Save] &nbsp; [Cancel back to mission]</div><p>POST /create includes mission_id and the session CSRF token. Saving atomically creates the linked brief and redirects to its selected mission. Validation errors retain input and mission selection. Blank mission permits an unlinked brief.</p><h2>Download briefs</h2><p>GET /mission-briefs?mission_id=1 returns mission-1-briefs.json as an application/json UTF-8 attachment. Each record contains id, mission_id, title, date and text. Only briefs attached to this mission appear, in ID order. No briefs produces an empty array.</p><p>Missing mission: 404. Invalid ID/extra parameters: 400. Expired or missing session: redirect to login. Standard users may download but may not create briefs.</p>'));
 // Homework 8 Member A: features a (mission rules), b (mission status) and
 // g (agent status). Appended so the shared generator keeps one source.
