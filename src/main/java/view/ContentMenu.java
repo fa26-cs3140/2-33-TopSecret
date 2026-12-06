@@ -4,6 +4,7 @@ import controller.ContentController;
 import controller.ProgramControlException;
 import model.AccessControl;
 import model.AgentStatus;
+import model.AssignmentRecord;
 import model.MissionRules;
 import model.MissionStatus;
 import model.AuthenticationService;
@@ -314,6 +315,7 @@ public class ContentMenu {
                         navigation.facilityOf(id, session).map(List::of).orElse(List.of())));
                 out.println("Missions: " + describe(ContentType.MISSION,
                         navigation.missionsFor(id, session)));
+                out.println("Mission history: " + history(navigation.missionHistoryFor(id, session)));
             }
             case FACILITY -> {
                 out.println("Agents: " + describe(ContentType.AGENT, navigation.agentsAt(id, session)));
@@ -326,6 +328,17 @@ public class ContentMenu {
                     navigation.missionOf(id, session).map(List::of).orElse(List.of())));
             default -> { }
         }
+    }
+
+    private static String history(List<AssignmentRecord> records) {
+        if (records.isEmpty()) {
+            return "None";
+        }
+        StringJoiner joined = new StringJoiner(", ");
+        for (AssignmentRecord record : records) {
+            joined.add(ContentText.history(record));
+        }
+        return joined.toString();
     }
 
     private static String describe(ContentType type, List<ContentEntry> entries) {

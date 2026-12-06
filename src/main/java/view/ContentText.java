@@ -31,7 +31,14 @@ public final class ContentText {
                 .collect(Collectors.joining("\n"));
     }
 
+    /** One history line, shared by the terminal and the web: "3. Operation Nightfall (2026-12-04 to present)". */
     public static String history(AssignmentRecord record) {
-        throw new UnsupportedOperationException("Week two: history line");
+        return record.missionId() + ". " + record.missionTitle() + " ("
+                + day(record.assignedAt()) + " to "
+                + (record.current() ? "present" : day(record.endedAt())) + ")";
+    }
+
+    private static String day(String timestamp) {
+        return timestamp.length() > 10 ? timestamp.substring(0, 10) : timestamp;
     }
 }

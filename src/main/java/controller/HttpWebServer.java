@@ -322,6 +322,7 @@ public final class HttpWebServer implements WebServerController {
                 fields.add(new HtmlView.Field("status", content.agentStatusFor(id, session).label));
                 fields.add(linkedOne("facility", ContentType.FACILITY, content.facilityOf(id, session)));
                 fields.add(linked("missions", ContentType.MISSION, content.missionsFor(id, session)));
+                fields.add(historyField(content.missionHistoryFor(id, session)));
             }
             case COUNTRY -> fields.add(linked("facilities", ContentType.FACILITY,
                     content.facilitiesIn(id, session)));
@@ -354,6 +355,15 @@ public final class HttpWebServer implements WebServerController {
 
     private static HtmlView.Field linkedOne(String label, ContentType type, Optional<ContentEntry> entry) {
         return linked(label, type, entry.map(List::of).orElse(List.of()));
+    }
+
+    private static HtmlView.Field historyField(List<AssignmentRecord> history) {
+        List<HtmlView.Link> links = new ArrayList<>();
+        for (AssignmentRecord item : history) {
+            links.add(new HtmlView.Link(ContentText.history(item),
+                    "/record?type=missions&id=" + item.missionId()));
+        }
+        return new HtmlView.Field("mission history", links);
     }
 
     private static List<HtmlView.AuditRow> auditRows(List<AuditLogEntry> entries) {

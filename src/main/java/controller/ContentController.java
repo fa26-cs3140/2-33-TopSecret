@@ -91,7 +91,7 @@ public class ContentController implements WebEditingWorkflow {
 
     public List<AssignmentRecord> missionHistoryFor(int agentId, Session session)
             throws ProgramControlException {
-        throw new UnsupportedOperationException("Week two: mission history");
+        return content.missionHistoryFor(agentId, session);
     }
 
     public Optional<ContentEntry> facilityOf(int agentId, Session session) throws ProgramControlException {
