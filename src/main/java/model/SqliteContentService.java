@@ -1185,7 +1185,31 @@ public class SqliteContentService implements ContentService {
     @Override
     public List<AssignmentRecord> missionHistoryFor(int agentId, Session session)
             throws ProgramControlException {
-        throw new UnsupportedOperationException("Week two: mission history");
+        require(access.canReadContent(session));
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            List<AssignmentRecord> history = new ArrayList<>();
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT h.mission_id, m.title, h.assigned_at, h.ended_at "
+                            + "FROM agent_mission_history h JOIN missions m ON m.id = h.mission_id "
+                            + "WHERE h.agent_id = ? ORDER BY h.id")) {
+                statement.setInt(1, agentId);
+                try (ResultSet results = statement.executeQuery()) {
+                    while (results.next()) {
+                        history.add(new AssignmentRecord(results.getInt(1), results.getString(2),
+                                results.getString(3), results.getString(4)));
+                    }
+                }
+            }
+            // same rule as every other read: each record shown is a READ row
+            for (AssignmentRecord item : history) {
+                record(connection, ContentType.MISSION, item.missionId(), session, AuditEventType.READ);
+            }
+            connection.commit();
+            return history;
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The mission history could not be listed.", exception);
+        }
     }
 
     @Override
