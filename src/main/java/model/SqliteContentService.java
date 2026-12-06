@@ -1127,6 +1127,12 @@ public class SqliteContentService implements ContentService {
     }
 
     @Override
+    public List<AssignmentRecord> missionHistoryFor(int agentId, Session session)
+            throws ProgramControlException {
+        throw new UnsupportedOperationException("Week two: mission history");
+    }
+
+    @Override
     public Optional<ContentEntry> facilityOf(int agentId, Session session) throws ProgramControlException {
         return first(related(ContentType.FACILITY,
                 "SELECT facilities.* FROM facilities "

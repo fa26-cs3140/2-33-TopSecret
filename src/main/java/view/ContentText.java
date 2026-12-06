@@ -30,4 +30,8 @@ public final class ContentText {
                 + entry.getEventType() + " | " + entry.getContentType() + " #" + entry.getContentId())
                 .collect(Collectors.joining("\n"));
     }
+
+    public static String history(AssignmentRecord record) {
+        throw new UnsupportedOperationException("Week two: history line");
+    }
 }

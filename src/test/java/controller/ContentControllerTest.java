@@ -71,4 +71,15 @@ class ContentControllerTest {
         assertEquals(Optional.of(entry), controller.missionOf(3, reader));
         assertEquals(List.of(hit), controller.search("ghost", reader));
     }
+
+    @Test
+    void missionHistoryPassesThroughToTheModel() throws Exception {
+        ContentService service = mock(ContentService.class);
+        ContentController controller = new ContentController(service, mock(AuthenticationService.class));
+        Session reader = new Session("reader", Role.STANDARD);
+        AssignmentRecord record = new AssignmentRecord(3, "Nightfall", "2026-12-06T10:00:00", "");
+        when(service.missionHistoryFor(4, reader)).thenReturn(List.of(record));
+
+        assertEquals(List.of(record), controller.missionHistoryFor(4, reader));
+    }
 }

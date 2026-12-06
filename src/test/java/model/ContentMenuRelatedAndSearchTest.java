@@ -137,4 +137,12 @@ class ContentMenuRelatedAndSearchTest {
         assertFalse(output.contains("14) Manage web sessions"), output);
         assertTrue(output.contains("Access denied."), output);
     }
+
+    @Test
+    void readingAnAgentShowsItsMissionHistory() throws Exception {
+        String output = run(new ContentMenu(service()), reader, "2\n2\n1\n4\n4\n");
+
+        assertTrue(output.contains("Mission history: 1. Operation Nightfall ("), output);
+        assertTrue(output.contains("to present)"), output);
+    }
 }
