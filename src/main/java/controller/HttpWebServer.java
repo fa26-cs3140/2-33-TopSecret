@@ -29,6 +29,7 @@ public final class HttpWebServer implements WebServerController {
     private final MessageService messages;
     private final WebMessageHandler messageHandler;
     private final WebEditingHandler editingHandler;
+    private final WebPortraitHandler portraitHandler;
     private final InetSocketAddress bindAddress;
     private HttpServer server;
     private ExecutorService executor;
@@ -41,6 +42,12 @@ public final class HttpWebServer implements WebServerController {
     public HttpWebServer(WebAuthentication authentication, WebSessionStore sessions,
                          ContentController content, InetSocketAddress bindAddress,
                          MessageService messages) {
+        this(authentication, sessions, content, bindAddress, messages, null);
+    }
+
+    public HttpWebServer(WebAuthentication authentication, WebSessionStore sessions,
+                         ContentController content, InetSocketAddress bindAddress,
+                         MessageService messages, PortraitStore portraits) {
         this.authentication = authentication;
         this.sessions = sessions;
         this.content = content;
@@ -48,6 +55,7 @@ public final class HttpWebServer implements WebServerController {
         this.bindAddress = bindAddress;
         this.messages = messages;
         this.messageHandler = messages == null ? null : new WebMessageHandler(messages);
+        this.portraitHandler = portraits == null ? null : new WebPortraitHandler(content, portraits);
     }
 
     @Override
@@ -133,6 +141,10 @@ public final class HttpWebServer implements WebServerController {
         if (messageHandler != null && path.startsWith("/messages")) {
             messageHandler.handle(exchange, path, session, token,
                     messageView.withNav(session.getUsername(), links));
+            return;
+        }
+        if (portraitHandler != null && path.startsWith("/portrait")) {
+            portraitHandler.handle(exchange, path, session, token, chrome);
             return;
         }
         if (requiredMethod == null) {

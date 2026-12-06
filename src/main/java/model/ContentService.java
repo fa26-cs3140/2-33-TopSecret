@@ -128,4 +128,10 @@ public interface ContentService {
      */
     void setAgentStatus(int agentId, AgentStatus status, Session session)
             throws ProgramControlException;
+
+    /** The stored file name of the agent's portrait, empty when there is none. */
+    String portraitFor(int agentId, Session session) throws ProgramControlException;
+
+    /** Record the stored file name of an agent's portrait, replacing any earlier one. Audited. */
+    void setPortrait(int agentId, String fileName, Session session) throws ProgramControlException;
 }

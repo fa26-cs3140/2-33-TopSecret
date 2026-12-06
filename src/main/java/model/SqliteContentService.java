@@ -1213,6 +1213,17 @@ public class SqliteContentService implements ContentService {
     }
 
     @Override
+    public String portraitFor(int agentId, Session session) throws ProgramControlException {
+        throw new UnsupportedOperationException("Week two: portrait");
+    }
+
+    @Override
+    public void setPortrait(int agentId, String fileName, Session session)
+            throws ProgramControlException {
+        throw new UnsupportedOperationException("Week two: portrait");
+    }
+
+    @Override
     public Optional<ContentEntry> facilityOf(int agentId, Session session) throws ProgramControlException {
         return first(related(ContentType.FACILITY,
                 "SELECT facilities.* FROM facilities "

@@ -159,6 +159,16 @@ public final class HtmlView {
         return document(title, body.toString());
     }
 
+    /** A record page that can show one image (an agent's portrait) under its heading. */
+    public String record(String title, List<Field> fields, List<Link> actions,
+                         String imageSrc, String imageAlt) {
+        throw new UnsupportedOperationException("Week two: portrait image");
+    }
+
+    public String portraitForm(int agentId, String agentName, String csrf, String error) {
+        throw new UnsupportedOperationException("Week two: portrait form");
+    }
+
     public String audit(List<AuditRow> entries) {
         return audit(entries, "", false);
     }

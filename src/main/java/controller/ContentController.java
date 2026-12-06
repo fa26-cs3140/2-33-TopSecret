@@ -94,6 +94,14 @@ public class ContentController implements WebEditingWorkflow {
         return content.missionHistoryFor(agentId, session);
     }
 
+    public String portraitFor(int agentId, Session session) throws ProgramControlException {
+        throw new UnsupportedOperationException("Week two: portrait");
+    }
+
+    public void setPortrait(int agentId, String fileName, Session session) throws ProgramControlException {
+        throw new UnsupportedOperationException("Week two: portrait");
+    }
+
     public Optional<ContentEntry> facilityOf(int agentId, Session session) throws ProgramControlException {
         return content.facilityOf(agentId, session);
     }
