@@ -58,6 +58,12 @@ public class SqliteContentService implements ContentService {
                     + "mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE, "
                     + "agent_id INTEGER NOT NULL REFERENCES agents(id) ON DELETE RESTRICT, "
                     + "PRIMARY KEY (mission_id, agent_id))";
+    private static final String CREATE_AGENT_MISSION_HISTORY =
+            "CREATE TABLE IF NOT EXISTS agent_mission_history ("
+                    + "id INTEGER PRIMARY KEY, "
+                    + "agent_id INTEGER NOT NULL REFERENCES agents(id) ON DELETE CASCADE, "
+                    + "mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE, "
+                    + "assigned_at TEXT NOT NULL, ended_at TEXT NULL)";
     private static final String PROTECT_MISSION_FACILITY =
             "CREATE TRIGGER IF NOT EXISTS protect_mission_facility_delete "
                     + "BEFORE DELETE ON mission_facilities "
@@ -365,11 +371,16 @@ public class SqliteContentService implements ContentService {
             requireAssignable(connection, missionId, agentId);
             // The composite primary key makes a repeat assignment a no-op rather
             // than an error, which is what a menu that lists every agent needs.
+            int added;
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT OR IGNORE INTO mission_agents (mission_id, agent_id) VALUES (?, ?)")) {
                 statement.setInt(1, missionId);
                 statement.setInt(2, agentId);
-                statement.executeUpdate();
+                added = statement.executeUpdate();
+            }
+            // a repeat assignment adds no row, so it opens no second history entry
+            if (added > 0) {
+                openHistory(connection, missionId, agentId);
             }
             record(connection, ContentType.MISSION, missionId, session, AuditEventType.UPDATE);
             connection.commit();
@@ -427,6 +438,7 @@ public class SqliteContentService implements ContentService {
                 statement.setInt(2, agentId);
                 statement.executeUpdate();
             }
+            openHistory(connection, missionId, agentId);
             record(connection, ContentType.MISSION, missionId, session, AuditEventType.CREATE);
             connection.commit();
             return missionId;
@@ -454,6 +466,7 @@ public class SqliteContentService implements ContentService {
             statement.executeUpdate(CREATE_BRIEFS);
             statement.executeUpdate(CREATE_MISSION_FACILITIES);
             statement.executeUpdate(CREATE_MISSION_AGENTS);
+            statement.executeUpdate(CREATE_AGENT_MISSION_HISTORY);
             statement.executeUpdate(PROTECT_MISSION_FACILITY);
             statement.executeUpdate(PROTECT_LAST_MISSION_AGENT);
             // CREATE TABLE IF NOT EXISTS cannot add a column to a database that
@@ -519,6 +532,7 @@ public class SqliteContentService implements ContentService {
                         && !facilityIds.isEmpty() && !agentIds.isEmpty()) {
                     assignMissions(connection, facilityIds, agentIds);
                 }
+                backfillHistory(connection);
                 connection.commit();
             } catch (SQLException | ProgramControlException exception) {
                 connection.rollback();
@@ -981,6 +995,7 @@ public class SqliteContentService implements ContentService {
                     statement.setInt(1, agentId);
                     statement.executeUpdate();
                 }
+                closeHistory(connection, agentId);
             }
             try (PreparedStatement statement = connection.prepareStatement(
                     "UPDATE agents SET status = ? WHERE id = ?")) {
@@ -1071,6 +1086,47 @@ public class SqliteContentService implements ContentService {
             connection.commit();
         } catch (SQLException exception) {
             throw new ProgramControlException("The mission could not be updated.", exception);
+        }
+    }
+
+    /** Start a history entry. Called only when an assignment row was really added. */
+    private static void openHistory(Connection connection, int missionId, int agentId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO agent_mission_history (agent_id, mission_id, assigned_at) "
+                        + "VALUES (?, ?, ?)")) {
+            statement.setInt(1, agentId);
+            statement.setInt(2, missionId);
+            statement.setString(3, LocalDateTime.now().toString());
+            statement.executeUpdate();
+        }
+    }
+
+    /** End every open entry of an agent, in the transaction that removes their assignments. */
+    private static void closeHistory(Connection connection, int agentId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "UPDATE agent_mission_history SET ended_at = ? "
+                        + "WHERE agent_id = ? AND ended_at IS NULL")) {
+            statement.setString(1, LocalDateTime.now().toString());
+            statement.setInt(2, agentId);
+            statement.executeUpdate();
+        }
+    }
+
+    /**
+     * Give every current assignment that has no open entry one, dated by its
+     * mission. This covers rows written before the table existed and the
+     * seed-data assignments, and running it twice adds nothing.
+     */
+    private static void backfillHistory(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO agent_mission_history (agent_id, mission_id, assigned_at) "
+                            + "SELECT ma.agent_id, ma.mission_id, m.date FROM mission_agents ma "
+                            + "JOIN missions m ON m.id = ma.mission_id "
+                            + "WHERE NOT EXISTS (SELECT 1 FROM agent_mission_history h "
+                            + "WHERE h.agent_id = ma.agent_id AND h.mission_id = ma.mission_id "
+                            + "AND h.ended_at IS NULL)");
         }
     }
 
