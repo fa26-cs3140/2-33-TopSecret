@@ -82,4 +82,20 @@ class ContentControllerTest {
 
         assertEquals(List.of(record), controller.missionHistoryFor(4, reader));
     }
+
+    @Test
+    void portraitsPassThroughAndOnlyAnAdministratorMayChangeThem() throws Exception {
+        ContentService service = mock(ContentService.class);
+        ContentController controller = new ContentController(service, mock(AuthenticationService.class));
+        Session admin = new Session("admin", Role.ADMIN);
+        Session reader = new Session("reader", Role.STANDARD);
+        when(service.portraitFor(4, reader)).thenReturn("a.png");
+
+        assertEquals("a.png", controller.portraitFor(4, reader));
+        controller.setPortrait(4, "b.png", admin);
+        verify(service).setPortrait(4, "b.png", admin);
+        assertThrows(ProgramControlException.class, () -> controller.setPortrait(4, "b.png", reader));
+        verify(service, never()).setPortrait(4, "b.png", reader);
+        assertThrows(WebValidationException.class, () -> controller.setPortrait(0, "b.png", admin));
+    }
 }
