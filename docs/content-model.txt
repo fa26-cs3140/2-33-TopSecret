@@ -172,6 +172,10 @@ PRAGMA foreign_keys = ON.
 
 CONTENT OPERATIONS AND AUDIT
 
+updateWithSelectors saves mission or agent scalar fields and typed rules/status
+values in one transaction, including assignment changes, history and one UPDATE
+audit event. The regular update operation delegates with no selector changes.
+
 ContentService exposes list, read, add, update and delete. Standard sessions may
 list and read; administrator sessions may mutate. Add and update validate required
 fields, ISO dates, death-after-birth chronology and positive facility IDs.

@@ -366,5 +366,9 @@ What the statuses enforce:
   Assign another agent to it, or make the mission inactive, first. The web form
   reports this beside the form and saves nothing.
 
-Only administrators change a rules or status value. Standard users see all
+  Web mission and agent edits save their fields, selectors, assignment changes,
+  history and one UPDATE audit event in one transaction. Validation or storage
+  failure leaves all of them unchanged.
+
+  Only administrators change a rules or status value. Standard users see all
 three. A value that names no option is rejected with the field named.

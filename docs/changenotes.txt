@@ -1,5 +1,12 @@
 Top Secret - release snapshot
 
+December 7, 2026 - Atomic web edits
+  Mission and agent form submissions now parse all selectors and validate their
+  fields before writing, then save fields, statuses, assignments, history and a
+  single UPDATE audit event together. Rejected forms and storage failures cannot
+  leave partial edits. Real HTTP/SQLite regressions cover invalid fields, invalid
+  selectors, database rollback, successful persistence and exact audit counts.
+
 December 7, 2026 - Inactive mission assignments
   Deactivation now ends all current mission assignments and closes their history
   entries atomically with the status and audit update. Startup migrates the old

@@ -42,31 +42,13 @@ public class ContentController implements WebEditingWorkflow {
         return content.rulesFor(missionId, session);
     }
 
-    public void setRules(int missionId, MissionRules rules, Session session)
-            throws ProgramControlException {
-        requireEditor(session);
-        content.setRules(missionId, rules, session);
-    }
-
     public MissionStatus missionStatusFor(int missionId, Session session)
             throws ProgramControlException {
         return content.missionStatusFor(missionId, session);
     }
 
-    public void setMissionStatus(int missionId, MissionStatus status, Session session)
-            throws ProgramControlException {
-        requireEditor(session);
-        content.setMissionStatus(missionId, status, session);
-    }
-
     public AgentStatus agentStatusFor(int agentId, Session session) throws ProgramControlException {
         return content.agentStatusFor(agentId, session);
-    }
-
-    public void setAgentStatus(int agentId, AgentStatus status, Session session)
-            throws ProgramControlException {
-        requireEditor(session);
-        content.setAgentStatus(agentId, status, session);
     }
 
     public Optional<ContentEntry> countryFor(int facilityId, Session session) throws ProgramControlException {
@@ -201,6 +183,15 @@ public class ContentController implements WebEditingWorkflow {
         }
         requireNoCountry(countryId);
         content.update(type, id, values, session);
+    }
+
+    public void updateWithSelectors(ContentType type, int id, List<String> values, MissionRules rules,
+                                    MissionStatus missionStatus, AgentStatus agentStatus, Session session)
+            throws ProgramControlException {
+        requireEditor(session);
+        requireId(id);
+        validateValues(type, values);
+        content.updateWithSelectors(type, id, values, rules, missionStatus, agentStatus, session);
     }
 
     private void requireEditor(Session session) throws ProgramControlException {

@@ -486,6 +486,122 @@ class WebEditingSqliteTest {
     }
 
     @Test
+    void rejectedMissionEditsLeaveSelectorsAssignmentsAndHistoryUnchanged() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        List<String> original = List.of("Nightfall", "Watch the gate", "2026-12-04");
+        create(ContentType.MISSION, original, Map.of("facility_id", "1", "agent_id", "1"));
+
+        assertEquals(400, save("/update", ContentType.MISSION,
+                List.of("", "Changed", "2026-12-04"),
+                Map.of("id", "1", "rules", "MOSCOW", "status", "INACTIVE")).statusCode());
+        assertEquals(MissionRules.LONDON, service.rulesFor(1, admin));
+        assertEquals(MissionStatus.ACTIVE, service.missionStatusFor(1, admin));
+        assertEquals(1, service.agentsFor(1, admin).size());
+        assertTrue(service.missionHistoryFor(1, admin).getFirst().current());
+
+        assertEquals(400, save("/update", ContentType.MISSION, original,
+                Map.of("id", "1", "rules", "MOSCOW", "status", "BOGUS")).statusCode());
+        assertEquals(MissionRules.LONDON, service.rulesFor(1, admin));
+        assertEquals(original, service.read(ContentType.MISSION, 1, admin).values());
+        assertEquals(0, audit.getAllEntries().stream()
+                .filter(entry -> entry.getEventType() == AuditEventType.UPDATE).count());
+    }
+
+    @Test
+    void databaseFailureRollsBackMissionSelectorsAndEndedAssignments() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        List<String> original = List.of("Nightfall", "Watch the gate", "2026-12-04");
+        create(ContentType.MISSION, original, Map.of("facility_id", "1", "agent_id", "1"));
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE TRIGGER reject_mission_edit BEFORE UPDATE OF title ON missions "
+                    + "BEGIN SELECT RAISE(ABORT, 'private scalar failure'); END");
+        }
+
+        HttpResponse<String> response = save("/update", ContentType.MISSION,
+                List.of("Changed", "Changed", "2026-12-05"),
+                Map.of("id", "1", "rules", "MOSCOW", "status", "INACTIVE"));
+
+        assertEquals(500, response.statusCode());
+        assertFalse(response.body().contains("private scalar failure"));
+        assertEquals(original, service.read(ContentType.MISSION, 1, admin).values());
+        assertEquals(MissionRules.LONDON, service.rulesFor(1, admin));
+        assertEquals(MissionStatus.ACTIVE, service.missionStatusFor(1, admin));
+        assertEquals(1, service.agentsFor(1, admin).size());
+        assertTrue(service.missionHistoryFor(1, admin).getFirst().current());
+        assertEquals(0, audit.getAllEntries().stream()
+                .filter(entry -> entry.getEventType() == AuditEventType.UPDATE).count());
+    }
+
+    @Test
+    void successfulMissionSelectorEditRecordsOneUpdateAndPersistsEverything() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());
+        create(ContentType.MISSION, List.of("Nightfall", "Watch the gate", "2026-12-04"),
+                Map.of("facility_id", "1", "agent_id", "1"));
+        List<String> changed = List.of("Daybreak", "Changed", "2026-12-05");
+
+        assertEquals(303, save("/update", ContentType.MISSION, changed,
+                Map.of("id", "1", "rules", "MOSCOW", "status", "INACTIVE")).statusCode());
+
+        SqliteContentService reopened = new SqliteContentService(database, audit, mock(FileHandler.class));
+        reopened.initialize();
+        assertEquals(changed, reopened.read(ContentType.MISSION, 1, admin).values());
+        assertEquals(MissionRules.MOSCOW, reopened.rulesFor(1, admin));
+        assertEquals(MissionStatus.INACTIVE, reopened.missionStatusFor(1, admin));
+        assertTrue(reopened.agentsFor(1, admin).isEmpty());
+        assertFalse(reopened.missionHistoryFor(1, admin).getFirst().current());
+        assertEquals(1, audit.getAllEntries().stream()
+                .filter(entry -> entry.getEventType() == AuditEventType.UPDATE).count());
+    }
+
+    @Test
+    void agentSelectorEditsRollBackOnStorageFailureAndCommitOneAuditOnSuccess() throws Exception {
+        create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
+        List<String> original = List.of("Ghost", "1990-01-01", "", "", "1");
+        create(ContentType.AGENT, original, Map.of());
+        service.add(ContentType.AGENT, List.of("Backup", "1991-01-01", "", "", "1"), admin);
+        create(ContentType.MISSION, List.of("Nightfall", "Watch the gate", "2026-12-04"),
+                Map.of("facility_id", "1", "agent_id", "1"));
+        service.assignAgent(1, 2, admin);
+        long before = audit.getAllEntries().stream()
+                .filter(entry -> entry.getEventType() == AuditEventType.UPDATE).count();
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE TRIGGER reject_agent_edit BEFORE UPDATE OF name ON agents "
+                    + "BEGIN SELECT RAISE(ABORT, 'private agent failure'); END");
+        }
+        List<String> changed = List.of("Former Ghost", "1990-01-01", "", "Updated", "1");
+
+        HttpResponse<String> response = save("/update", ContentType.AGENT, changed,
+                Map.of("id", "1", "status", "INACTIVE"));
+
+        assertEquals(500, response.statusCode());
+        assertFalse(response.body().contains("private agent failure"));
+        assertEquals(original, service.read(ContentType.AGENT, 1, admin).values());
+        assertEquals(AgentStatus.ACTIVE, service.agentStatusFor(1, admin));
+        assertEquals(2, service.agentsFor(1, admin).size());
+        assertTrue(service.missionHistoryFor(1, admin).getFirst().current());
+        assertEquals(before, audit.getAllEntries().stream()
+                .filter(entry -> entry.getEventType() == AuditEventType.UPDATE).count());
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.execute("DROP TRIGGER reject_agent_edit");
+        }
+
+        assertEquals(303, save("/update", ContentType.AGENT, changed,
+                Map.of("id", "1", "status", "INACTIVE")).statusCode());
+        assertEquals(changed, service.read(ContentType.AGENT, 1, admin).values());
+        assertEquals(AgentStatus.INACTIVE, service.agentStatusFor(1, admin));
+        assertTrue(service.missionsFor(1, admin).isEmpty());
+        assertFalse(service.missionHistoryFor(1, admin).getFirst().current());
+        assertEquals(before + 1, audit.getAllEntries().stream()
+                .filter(entry -> entry.getEventType() == AuditEventType.UPDATE).count());
+    }
+
+    @Test
     void auditFailureRollsBackOrdinaryWritesAndMissionRelationships() throws Exception {
         create(ContentType.FACILITY, List.of("North", "NO"), Map.of());
         create(ContentType.AGENT, List.of("Ghost", "1990-01-01", "", "", "1"), Map.of());

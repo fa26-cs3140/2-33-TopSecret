@@ -44,10 +44,12 @@ const classes = [
         box(30, 365, 540, 'ContentController : WebEditingWorkflow', [
             '+ sessionFor / list / read / audit / search',
             '+ newForm / editForm / create / update',
+            '+ updateWithSelectors (atomic edit)',
             'Authorizes edits; validates fields and relationships',
             'Builds WebEditForm for the view',
         ]) + box(650, 365, 540, 'ContentService <<interface>>', [
             '+ list / read / add / update / delete / audit',
+            '+ updateWithSelectors (atomic fields + statuses)',
             '+ addMission / setFacility / assignAgent / attachBrief',
             '+ countryFor / setCountry; related lookups / search',
             'Returns ContentEntry, ContentHit and ContentType',
@@ -227,6 +229,7 @@ classes.push(diagram('System classes - mission and agent status', 'Homework 8 Me
         '+ rulesFor / setRules(missionId, MissionRules)',
         '+ missionStatusFor / setMissionStatus(missionId, ..)',
         '+ agentStatusFor / setAgentStatus(agentId, ..)',
+        '+ updateWithSelectors: one transaction and audit',
         'Reads audit a READ; changes audit an UPDATE',
         'Setters require the content-creating role',
     ]) + arrow('M570 250H650', 'typed values', 583, 235) +

@@ -128,11 +128,11 @@ final class WebEditingHandler {
                         agentId, countryId, session);
             } else {
                 content.editForm(type, id, session);
-                // The selectors carry the assignment rules, so they are applied
-                // first: when one is refused nothing has been edited yet, and
-                // the form comes back with the reason and the entered values.
-                applySelectors(type, id, input, session);
-                content.update(type, id, values, countryId, session);
+                if (type == ContentType.MISSION || type == ContentType.AGENT) {
+                    updateWithSelectors(type, id, values, input, session);
+                } else {
+                    content.update(type, id, values, countryId, session);
+                }
             }
         } catch (WebValidationException exception) {
             send(exchange, 400, view.editForm(submitted, csrf, choices(type, creating, session), input,
@@ -144,39 +144,38 @@ final class WebEditingHandler {
                 : "/record?type=" + type.table + "&id=" + id);
     }
 
-    /**
-     * Save a rules or status choice that came with an edit. A value outside the
-     * type is a WebValidationException, so the form is redisplayed with the
-     * field named and nothing is stored.
-     */
-    private void applySelectors(ContentType type, int id, Map<String, String> input,
-                                Session session) throws ProgramControlException {
+    private void updateWithSelectors(ContentType type, int id, List<String> values,
+                                     Map<String, String> input, Session session) throws ProgramControlException {
         try {
+            MissionRules chosenRules = null;
+            MissionStatus chosenMissionStatus = null;
+            AgentStatus chosenAgentStatus = null;
             if (type == ContentType.MISSION) {
                 String rules = input.get("rules");
                 if (rules != null && !rules.isBlank()) {
-                    content.setRules(id, MissionRules.parse(rules).orElseThrow(
-                            () -> new WebValidationException("Choose a value for rules.")), session);
+                    chosenRules = MissionRules.parse(rules).orElseThrow(
+                            () -> new WebValidationException("Choose a value for rules."));
                 }
                 String status = input.get("status");
                 if (status != null && !status.isBlank()) {
-                    content.setMissionStatus(id, MissionStatus.parse(status).orElseThrow(
-                            () -> new WebValidationException("Choose a value for status.")), session);
+                    chosenMissionStatus = MissionStatus.parse(status).orElseThrow(
+                            () -> new WebValidationException("Choose a value for status."));
                 }
             }
             if (type == ContentType.AGENT) {
                 String status = input.get("status");
                 if (status != null && !status.isBlank()) {
-                    content.setAgentStatus(id, AgentStatus.parse(status).orElseThrow(
-                            () -> new WebValidationException("Choose a value for status.")), session);
+                    chosenAgentStatus = AgentStatus.parse(status).orElseThrow(
+                            () -> new WebValidationException("Choose a value for status."));
                 }
             }
+            content.updateWithSelectors(type, id, values, chosenRules, chosenMissionStatus, chosenAgentStatus, session);
         } catch (WebValidationException exception) {
             throw exception;
         } catch (ProgramControlException exception) {
-            // The assignment rules refuse some changes - standing an agent down
-            // who is a mission's only agent, for one. That is an answer for the
-            // reader, with a message naming what to do, not a server fault.
+            if (exception.getCause() != null) {
+                throw exception;
+            }
             throw new WebValidationException(exception.getMessage());
         }
     }

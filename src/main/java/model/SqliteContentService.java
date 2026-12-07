@@ -207,14 +207,34 @@ public class SqliteContentService implements ContentService {
     @Override
     public void update(ContentType type, int id, List<String> values, Session session)
             throws ProgramControlException {
+        updateWithSelectors(type, id, values, null, null, null, session);
+    }
+
+    @Override
+    public void updateWithSelectors(ContentType type, int id, List<String> values, MissionRules rules,
+                                    MissionStatus missionStatus, AgentStatus agentStatus, Session session)
+            throws ProgramControlException {
         require(access.canCreateContent(session));
         validate(type, values);
+        if ((type != ContentType.MISSION && (rules != null || missionStatus != null))
+                || (type != ContentType.AGENT && agentStatus != null)) {
+            throw new ProgramControlException("Unexpected selectors for this content type.");
+        }
         List<String> assignments = new ArrayList<>();
         for (String field : type.fields) {
             assignments.add(field + " = ?");
         }
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
+            if (rules != null) {
+                setMissionColumn(connection, id, "rules", rules.name());
+            }
+            if (missionStatus != null) {
+                setMissionColumn(connection, id, "status", missionStatus.name());
+            }
+            if (agentStatus != null) {
+                setAgentStatus(connection, id, agentStatus);
+            }
             try (PreparedStatement statement = connection.prepareStatement(
                     "UPDATE " + type.table + " SET " + String.join(",", assignments)
                             + " WHERE id = ?")) {
@@ -989,38 +1009,38 @@ public class SqliteContentService implements ContentService {
         Objects.requireNonNull(status, "status cannot be null");
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
-            if (!rowExists(connection, "agents", agentId)) {
-                throw new ProgramControlException("That agent does not exist.");
-            }
-            if (!status.assignable()) {
-                // An inactive or dead agent holds no current assignments, so the
-                // ones they hold end here rather than on the next attempt to use
-                // them. A mission that would be left with no agents refuses the
-                // whole change: the trigger would abort the delete anyway, and
-                // the operator needs to know which mission to cover first.
-                int stranded = onlyAgentOfMission(connection, agentId);
-                if (stranded != 0) {
-                    throw new ProgramControlException("That agent is the only agent on mission "
-                            + stranded + ". Assign another agent to it, or make the mission "
-                            + "inactive, before changing this agent's status.");
-                }
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "DELETE FROM mission_agents WHERE agent_id = ?")) {
-                    statement.setInt(1, agentId);
-                    statement.executeUpdate();
-                }
-                closeHistory(connection, agentId);
-            }
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "UPDATE agents SET status = ? WHERE id = ?")) {
-                statement.setString(1, status.name());
-                statement.setInt(2, agentId);
-                statement.executeUpdate();
-            }
+            setAgentStatus(connection, agentId, status);
             record(connection, ContentType.AGENT, agentId, session, AuditEventType.UPDATE);
             connection.commit();
         } catch (SQLException exception) {
             throw new ProgramControlException("The agent status could not be saved.", exception);
+        }
+    }
+
+    private static void setAgentStatus(Connection connection, int agentId, AgentStatus status)
+            throws SQLException, ProgramControlException {
+        if (!rowExists(connection, "agents", agentId)) {
+            throw new ProgramControlException("That agent does not exist.");
+        }
+        if (!status.assignable()) {
+            int stranded = onlyAgentOfMission(connection, agentId);
+            if (stranded != 0) {
+                throw new ProgramControlException("That agent is the only agent on mission "
+                        + stranded + ". Assign another agent to it, or make the mission "
+                        + "inactive, before changing this agent's status.");
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "DELETE FROM mission_agents WHERE agent_id = ?")) {
+                statement.setInt(1, agentId);
+                statement.executeUpdate();
+            }
+            closeHistory(connection, agentId);
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "UPDATE agents SET status = ? WHERE id = ?")) {
+            statement.setString(1, status.name());
+            statement.setInt(2, agentId);
+            statement.executeUpdate();
         }
     }
 
@@ -1087,18 +1107,7 @@ public class SqliteContentService implements ContentService {
         require(access.canCreateContent(session));
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
-            if (!rowExists(connection, "missions", missionId)) {
-                throw new ProgramControlException("That mission does not exist.");
-            }
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "UPDATE missions SET " + column + " = ? WHERE id = ?")) {
-                statement.setString(1, value);
-                statement.setInt(2, missionId);
-                statement.executeUpdate();
-            }
-            if (column.equals("status") && value.equals(MissionStatus.INACTIVE.name())) {
-                endMissionAssignments(connection, missionId);
-            }
+            setMissionColumn(connection, missionId, column, value);
             record(connection, ContentType.MISSION, missionId, session, AuditEventType.UPDATE);
             connection.commit();
         } catch (SQLException exception) {
@@ -1116,6 +1125,22 @@ public class SqliteContentService implements ContentService {
             history.executeUpdate();
             assignments.setInt(1, missionId);
             assignments.executeUpdate();
+        }
+    }
+
+    private static void setMissionColumn(Connection connection, int missionId, String column, String value)
+            throws SQLException, ProgramControlException {
+        if (!rowExists(connection, "missions", missionId)) {
+            throw new ProgramControlException("That mission does not exist.");
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "UPDATE missions SET " + column + " = ? WHERE id = ?")) {
+            statement.setString(1, value);
+            statement.setInt(2, missionId);
+            statement.executeUpdate();
+        }
+        if (column.equals("status") && value.equals(MissionStatus.INACTIVE.name())) {
+            endMissionAssignments(connection, missionId);
         }
     }
 

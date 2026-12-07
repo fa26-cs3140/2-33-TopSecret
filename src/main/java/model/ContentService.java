@@ -11,6 +11,9 @@ public interface ContentService {
     void add(ContentType type, List<String> values, Session session) throws ProgramControlException;
     int addBrief(List<String> values, int missionId, Session session) throws ProgramControlException;
     void update(ContentType type, int id, List<String> values, Session session) throws ProgramControlException;
+    void updateWithSelectors(ContentType type, int id, List<String> values, MissionRules rules,
+                             MissionStatus missionStatus, AgentStatus agentStatus, Session session)
+            throws ProgramControlException;
     void delete(ContentType type, int id, Session session) throws ProgramControlException;
     List<AuditLogEntry> audit(Session session) throws ProgramControlException;
 
