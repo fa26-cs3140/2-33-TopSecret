@@ -209,7 +209,8 @@ public class TopSecret {
                                         PrintStream out) {
         WebServerController server = new HttpWebServer(new StoredWebAuthentication(auth),
                 sessions, new ContentController(content, auth),
-                new java.net.InetSocketAddress("localhost", WebServerController.PORT), messages);
+                new java.net.InetSocketAddress("localhost", WebServerController.PORT), messages,
+                new model.PortraitStore(SqliteMissionRepository.defaultDatabasePath().resolveSibling("portraits")));
         try {
             server.start();
             Runtime.getRuntime().addShutdownHook(new Thread(server::close));

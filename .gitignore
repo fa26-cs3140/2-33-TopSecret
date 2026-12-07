@@ -46,3 +46,5 @@ bin/
 data/missions.db
 # Created at first login, never committed
 data/credentials.cip
+# Uploaded agent portraits (feature i), never committed
+data/portraits/
