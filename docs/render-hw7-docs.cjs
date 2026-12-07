@@ -97,7 +97,7 @@ const classes = [
         ]) + box(650, 680, 540, 'HtmlView / ContentText', [
             'HtmlView: login, menu, records, search, audit, forms',
             'Link / Field / AuditRow / Nav nested display records',
-            'Shared CSS and escaped HTML; no JS or images',
+            'Shared CSS and escaped HTML; no JS; same-origin portraits',
         ]), 'Session / Role / AccessControl determine capabilities. Accounts and passwords are managed in the terminal.'),
     diagram('System classes - private web messaging', 'Every signed-in user can send; only the matching addressee can read.',
         box(30, 115, 540, 'WebMessageHandler', [
@@ -140,10 +140,9 @@ function catalogColumn(x, title, items) {
 }
 classes.push(diagram('System classes - complete production type index', 'Companion index to the relationship diagrams; generated from src/main/java.',
     catalogColumn(30, 'model (1 of 2)', modelNames.slice(0, 22)) +
-    catalogColumn(430, 'model (2 of 2)', modelNames.slice(22)) +
-    catalogColumn(830, 'controller', names('controller')) +
-    `<text x="430" y="590" class="box-title">view</text>` + names('view').map((n,i) => `<text x="430" y="${621 + i * 20}">${escape(n)}</text>`).join('') +
-    '<text x="830" y="670" class="box-title">Application entry point</text><text x="830" y="704">TopSecret</text>',
+    catalogColumn(330, 'model (2 of 2)', modelNames.slice(22)) +
+    catalogColumn(630, 'controller', names('controller')) +
+    catalogColumn(930, 'view and entry point', [...names('view'), 'TopSecret']),
     'Nested HtmlView records: Link, Field, AuditRow, Nav. Interfaces, enums and exceptions are included in this index.'));
 classes.push(diagram('System classes - mission brief workflow', 'Homework 8 Member B: features c and f. Existing content and authentication boundaries are reused.',
     box(30, 130, 540, 'HttpWebServer -> WebEditingHandler', [
@@ -281,6 +280,80 @@ erd.push(diagram('Database ERD - mission rules and statuses', 'Homework 8 Member
     'HW8 A: no new table. Feature h (D) needs a separate history row written where setAgentStatus ends an assignment.'));
 
 frames.push(frame('Mission and agent status - Homework 8 Member A', '<h2>GET /record?type=missions&amp;id=1</h2><div class="mock">Title: Operation Nightfall<br>Brief: Watch the north gate.<br>Date: 2026-12-04<br>Rules: London Rules<br>Status: Active<br>Facility: [Blackwood Annex]<br>Agents: [Cardinal]<br>Briefs: [Gate report]<br>[Edit record - admin] &nbsp; [Add brief - admin] &nbsp; [Download briefs (JSON)]</div><h2>GET /edit?type=missions&amp;id=1</h2><div class="mock">title: [Operation Nightfall__]<br>brief: [multiline text area]<br>date: [2026-12-04]<br>rules: [London Rules v]<br>status: [Active v]<br>[Save] &nbsp; [Cancel]</div><p>Both selects list every value of their type with the current one preselected. They are offered when editing an existing record. A new mission is created under London Rules and Active, and a new agent Active; the value is changed from the edit form straight afterwards. Creating a record does not offer them, because the generic create path does not return the new identifier the change would need.</p><h2>GET /record?type=agents&amp;id=1 and its edit form</h2><div class="mock">Name: Cardinal<br>Birth date: 1931-02-14<br>Status: Active<br>Facility: [Blackwood Annex]<br>Missions: [Operation Nightfall]</div><div class="mock">status: [Active v] &nbsp; (Active / Inactive / Dead)</div><h2>Outcomes</h2><ul><li>Assigning an agent to an inactive mission is refused; the mission keeps its agents and still accepts briefs.</li><li>Assigning an inactive or dead agent is refused.</li><li>Setting an agent inactive or dead ends that agent\'s current assignments.</li><li>That change is refused, naming the mission, when the agent is a mission\'s only agent. Assign another agent or deactivate the mission first.</li><li>An unknown value in a submitted selector is rejected with the field named; nothing is saved.</li><li>Standard users may read rules and statuses and may not change them.</li></ul><h2>Terminal</h2><p>Missions menu: 9) Set mission rules, 10) Set mission status. Agents menu: 6) Set agent status. Reading a mission or an agent prints its rules and status.</p>'));
+
+// Homework 8 Member D: features h (agent mission history) and i (portrait upload).
+classes.push(diagram('System classes - mission history and portraits', 'Homework 8 Member D: features h and i. Web view only for portraits; no JavaScript.',
+    box(30, 115, 540, 'PortraitStore / Portrait', [
+        '+ save(bytes): generated file name',
+        '+ load(name): Optional<Portrait>; + delete(name)',
+        'PNG or JPEG by first bytes; at most 2 MB',
+        'Names are UUID + png/jpg; any other name is ignored',
+        'Portrait: bytes and contentType (record)',
+    ]) + box(650, 115, 540, 'WebPortraitHandler', [
+        'GET /portrait?id=N: image for any signed-in user',
+        'GET /portrait/new, POST /portrait/upload: admin only',
+        'Checks CSRF and exact fields; agent must exist first',
+        'Saves new file, records its name, deletes the old file',
+        'Refused image: 400 with the form and the reason',
+    ]) + arrow('M650 185H570', 'stores in', 583, 170) +
+    box(30, 415, 540, 'WebMultipartData / WebCsrf', [
+        'parse(body, boundary, fileField): Upload',
+        'Body read as ISO-8859-1; text fields decoded as UTF-8',
+        'Refuses repeated parts, missing parts, long boundary',
+        'Body limit: 2 MB plus 16 KB; larger answers 413',
+        'WebCsrf: HMAC of the session token, per session',
+    ]) + box(650, 415, 540, 'ContentService / SqliteContentService', [
+        '+ missionHistoryFor(agentId, session)',
+        '+ portraitFor(agentId, session): stored file name',
+        '+ setPortrait(agentId, fileName, session): admin only',
+        'History opens in assignAgent / addMission and',
+        '  closes in setAgentStatus, in the same transaction',
+    ]) + arrow('M300 296V415', 'reads upload with', 313, 360) +
+    arrow('M920 296V415', 'calls', 933, 360) +
+    box(30, 665, 540, 'AssignmentRecord / ContentText', [
+        'AssignmentRecord(missionId, missionTitle, assignedAt, endedAt)',
+        'current() is true when endedAt is empty',
+        'ContentText.history: "id. title (day to present)"',
+        'Shared by ContentMenu (terminal) and the web record page',
+    ]) + box(650, 665, 540, 'HtmlView / HttpWebServer', [
+        'record(.., imageSrc, imageAlt): img.portrait under heading',
+        'portraitForm: multipart form, CSRF field, no script',
+        'Content policy adds img-src self only',
+        'Agent page: mission history field; Upload link (admin)',
+    ]) + arrow('M920 596V665', 'renders', 933, 635) +
+    arrow('M570 745H650', 'formats', 580, 730),
+    'HW8 D: history is its own table; mission_agents stays the current assignments. Portrait bytes live on disk.'));
+
+erd.push(diagram('Database ERD - mission history and portraits', 'Homework 8 Member D: one new table and one new agents column, created by guarded DDL.',
+    box(30, 115, 540, 'agent_mission_history (new)', [
+        'PK id INTEGER AUTOINCREMENT',
+        'FK agent_id INTEGER NN -> agents.id ON DELETE CASCADE',
+        'FK mission_id INTEGER NN -> missions.id ON DELETE CASCADE',
+        'assigned_at TEXT NN (mission date for backfilled rows)',
+        'ended_at TEXT NULL (NULL while the assignment is current)',
+    ]) + box(650, 115, 540, 'agents (migrated)', [
+        'PK id INTEGER; name TEXT NN',
+        'status TEXT NN; FK facility_id -> facilities.id',
+        'portrait TEXT NN DEFAULT \'\' (generated file name)',
+        'Empty means no portrait; image bytes are not stored here',
+    ]) + arrow('M650 200H570', 'agent', 600, 185) +
+    box(30, 435, 540, 'data/portraits/ (file system)', [
+        'One file per current portrait: <uuid>.png or <uuid>.jpg',
+        'Created on first upload; ignored by git',
+        'Replacing a portrait deletes the old file',
+        'Name checked against a strict pattern on every read',
+    ]) + box(650, 435, 540, 'mission_agents (unchanged)', [
+        'Still the only record of current assignments',
+        'History rows open when an assignment is added',
+        'and close when setAgentStatus removes it',
+        'Startup backfill covers rows with no open history',
+    ]) + arrow('M650 500H570', '', 0, 0) +
+    '<text x="30" y="700">A mission appears once per assignment, so reassigning an agent adds a new row after the closed one.</text>' +
+    '<text x="30" y="735">Deleting an agent or a mission removes its history rows. Agent ids are reused, so the file name lives with the row.</text>' +
+    '<text x="30" y="770">History reads are audited as READ rows for each mission shown; portraitFor is a plain column read.</text>',
+    'HW8 D: agent_mission_history is created in createSchema; agents.portrait is added by ALTER TABLE when missing.'));
+
+frames.push(frame('Agent history and portraits - Homework 8 Member D', '<h2>GET /record?type=agents&amp;id=1</h2><div class="mock">[portrait image]<br>Name: Cardinal<br>Birth date: 1931-02-14<br>Status: Active<br>Facility: [Blackwood Annex]<br>Missions: [Operation Nightfall]<br>Mission history: [1. Operation Nightfall (2026-12-04 to present)], [2. Operation Dawn (2026-06-01 to 2026-09-30)]<br>[Edit record - admin] &nbsp; [Upload portrait - admin]</div><p>Every mission the agent has ever been assigned to appears once per assignment, oldest first. The record shows the picture only after one has been uploaded. History entries link to the mission.</p><h2>GET /portrait/new?agent_id=1 - administrators only</h2><div class="mock">Upload portrait<br>Agent: Cardinal<br>[error message, when the last upload was refused]<br>PNG or JPEG image, 2 MB or smaller<br>[Choose file...]<br>[Upload] &nbsp; [Cancel]</div><p>POST /portrait/upload is a multipart form with the session CSRF token, the agent id and the file. Success redirects to the agent record and removes the previous portrait. The file type is decided by the file contents, not its name.</p><h2>GET /portrait?id=1</h2><p>Returns the image for any signed-in user. No portrait or unknown agent: 404. Signed out: redirect to login.</p><h2>Outcomes</h2><ul><li>Not a PNG or JPEG, empty, or over 2 MB: 400 with the form and the reason; nothing is stored.</li><li>Wrong or missing CSRF token, extra or missing form fields, bad id: 400.</li><li>Standard users opening or posting the form: 403. Wrong method: 405. Unknown agent: 404.</li></ul><h2>Terminal</h2><p>Reading an agent prints Mission history on its own line. Portraits are web only.</p>'));
 
 const css = `@page{size:A3 landscape;margin:0}html,body{margin:0;font-family:Arial,sans-serif;color:#18334f}svg{display:block;width:420mm;height:297mm;break-after:page;break-inside:avoid}svg:last-child{break-after:auto}text{font:17px Arial,sans-serif;fill:#18334f}.title{font-size:27px;font-weight:bold}.box-title{font-size:19px;font-weight:bold}.label{font-size:15px}`;
 const frameCss = `@page{size:A4;margin:16mm}body{font:15px/1.5 Arial,sans-serif;color:#18334f;margin:0}section{break-after:page}section:last-child{break-after:auto}h1{font-size:24px;margin:0 0 16px}h2{font-size:18px;margin:22px 0 10px}nav{font-size:12px;background:#edf2f8;padding:10px}p{margin:14px 0}.mock{border:1px solid #25476a;background:#f4f7fb;padding:18px;line-height:1.9}table{border-collapse:collapse;width:100%}td,th{border:1px solid #25476a;padding:9px;text-align:left}li{margin-bottom:8px}`;

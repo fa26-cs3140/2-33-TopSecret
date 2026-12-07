@@ -89,6 +89,21 @@ public class ContentController implements WebEditingWorkflow {
         return content.missionsFor(agentId, session);
     }
 
+    public List<AssignmentRecord> missionHistoryFor(int agentId, Session session)
+            throws ProgramControlException {
+        return content.missionHistoryFor(agentId, session);
+    }
+
+    public String portraitFor(int agentId, Session session) throws ProgramControlException {
+        return content.portraitFor(agentId, session);
+    }
+
+    public void setPortrait(int agentId, String fileName, Session session) throws ProgramControlException {
+        requireEditor(session);
+        requireId(agentId);
+        content.setPortrait(agentId, fileName, session);
+    }
+
     public Optional<ContentEntry> facilityOf(int agentId, Session session) throws ProgramControlException {
         return content.facilityOf(agentId, session);
     }

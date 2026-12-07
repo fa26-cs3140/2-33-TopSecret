@@ -58,6 +58,12 @@ public class SqliteContentService implements ContentService {
                     + "mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE, "
                     + "agent_id INTEGER NOT NULL REFERENCES agents(id) ON DELETE RESTRICT, "
                     + "PRIMARY KEY (mission_id, agent_id))";
+    private static final String CREATE_AGENT_MISSION_HISTORY =
+            "CREATE TABLE IF NOT EXISTS agent_mission_history ("
+                    + "id INTEGER PRIMARY KEY, "
+                    + "agent_id INTEGER NOT NULL REFERENCES agents(id) ON DELETE CASCADE, "
+                    + "mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE, "
+                    + "assigned_at TEXT NOT NULL, ended_at TEXT NULL)";
     private static final String PROTECT_MISSION_FACILITY =
             "CREATE TRIGGER IF NOT EXISTS protect_mission_facility_delete "
                     + "BEFORE DELETE ON mission_facilities "
@@ -365,11 +371,16 @@ public class SqliteContentService implements ContentService {
             requireAssignable(connection, missionId, agentId);
             // The composite primary key makes a repeat assignment a no-op rather
             // than an error, which is what a menu that lists every agent needs.
+            int added;
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT OR IGNORE INTO mission_agents (mission_id, agent_id) VALUES (?, ?)")) {
                 statement.setInt(1, missionId);
                 statement.setInt(2, agentId);
-                statement.executeUpdate();
+                added = statement.executeUpdate();
+            }
+            // a repeat assignment adds no row, so it opens no second history entry
+            if (added > 0) {
+                openHistory(connection, missionId, agentId);
             }
             record(connection, ContentType.MISSION, missionId, session, AuditEventType.UPDATE);
             connection.commit();
@@ -427,6 +438,7 @@ public class SqliteContentService implements ContentService {
                 statement.setInt(2, agentId);
                 statement.executeUpdate();
             }
+            openHistory(connection, missionId, agentId);
             record(connection, ContentType.MISSION, missionId, session, AuditEventType.CREATE);
             connection.commit();
             return missionId;
@@ -454,6 +466,7 @@ public class SqliteContentService implements ContentService {
             statement.executeUpdate(CREATE_BRIEFS);
             statement.executeUpdate(CREATE_MISSION_FACILITIES);
             statement.executeUpdate(CREATE_MISSION_AGENTS);
+            statement.executeUpdate(CREATE_AGENT_MISSION_HISTORY);
             statement.executeUpdate(PROTECT_MISSION_FACILITY);
             statement.executeUpdate(PROTECT_LAST_MISSION_AGENT);
             // CREATE TABLE IF NOT EXISTS cannot add a column to a database that
@@ -478,6 +491,10 @@ public class SqliteContentService implements ContentService {
             if (!columnExists(connection, "agents", "status")) {
                 statement.executeUpdate("ALTER TABLE agents ADD COLUMN status TEXT NOT NULL "
                         + "DEFAULT '" + AgentStatus.DEFAULT.name() + "'");
+            }
+            // the portrait is a generated file name; the image itself lives on disk
+            if (!columnExists(connection, "agents", "portrait")) {
+                statement.executeUpdate("ALTER TABLE agents ADD COLUMN portrait TEXT NOT NULL DEFAULT ''");
             }
             if (!columnExists(connection, "briefs", "mission_id")) {
                 statement.executeUpdate("ALTER TABLE briefs ADD COLUMN mission_id INTEGER NULL "
@@ -519,6 +536,7 @@ public class SqliteContentService implements ContentService {
                         && !facilityIds.isEmpty() && !agentIds.isEmpty()) {
                     assignMissions(connection, facilityIds, agentIds);
                 }
+                backfillHistory(connection);
                 connection.commit();
             } catch (SQLException | ProgramControlException exception) {
                 connection.rollback();
@@ -981,6 +999,7 @@ public class SqliteContentService implements ContentService {
                     statement.setInt(1, agentId);
                     statement.executeUpdate();
                 }
+                closeHistory(connection, agentId);
             }
             try (PreparedStatement statement = connection.prepareStatement(
                     "UPDATE agents SET status = ? WHERE id = ?")) {
@@ -1074,6 +1093,47 @@ public class SqliteContentService implements ContentService {
         }
     }
 
+    /** Start a history entry. Called only when an assignment row was really added. */
+    private static void openHistory(Connection connection, int missionId, int agentId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO agent_mission_history (agent_id, mission_id, assigned_at) "
+                        + "VALUES (?, ?, ?)")) {
+            statement.setInt(1, agentId);
+            statement.setInt(2, missionId);
+            statement.setString(3, LocalDateTime.now().toString());
+            statement.executeUpdate();
+        }
+    }
+
+    /** End every open entry of an agent, in the transaction that removes their assignments. */
+    private static void closeHistory(Connection connection, int agentId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "UPDATE agent_mission_history SET ended_at = ? "
+                        + "WHERE agent_id = ? AND ended_at IS NULL")) {
+            statement.setString(1, LocalDateTime.now().toString());
+            statement.setInt(2, agentId);
+            statement.executeUpdate();
+        }
+    }
+
+    /**
+     * Give every current assignment that has no open entry one, dated by its
+     * mission. This covers rows written before the table existed and the
+     * seed-data assignments, and running it twice adds nothing.
+     */
+    private static void backfillHistory(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO agent_mission_history (agent_id, mission_id, assigned_at) "
+                            + "SELECT ma.agent_id, ma.mission_id, m.date FROM mission_agents ma "
+                            + "JOIN missions m ON m.id = ma.mission_id "
+                            + "WHERE NOT EXISTS (SELECT 1 FROM agent_mission_history h "
+                            + "WHERE h.agent_id = ma.agent_id AND h.mission_id = ma.mission_id "
+                            + "AND h.ended_at IS NULL)");
+        }
+    }
+
     private static boolean rowExists(Connection connection, String table, int id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT 1 FROM " + table + " WHERE id = ?")) {
@@ -1124,6 +1184,72 @@ public class SqliteContentService implements ContentService {
                         + "JOIN mission_agents ON mission_agents.mission_id = missions.id "
                         + "WHERE mission_agents.agent_id = ? ORDER BY missions.id",
                 agentId, "The missions for the agent could not be listed.", session);
+    }
+
+    @Override
+    public List<AssignmentRecord> missionHistoryFor(int agentId, Session session)
+            throws ProgramControlException {
+        require(access.canReadContent(session));
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            List<AssignmentRecord> history = new ArrayList<>();
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT h.mission_id, m.title, h.assigned_at, h.ended_at "
+                            + "FROM agent_mission_history h JOIN missions m ON m.id = h.mission_id "
+                            + "WHERE h.agent_id = ? ORDER BY h.id")) {
+                statement.setInt(1, agentId);
+                try (ResultSet results = statement.executeQuery()) {
+                    while (results.next()) {
+                        history.add(new AssignmentRecord(results.getInt(1), results.getString(2),
+                                results.getString(3), results.getString(4)));
+                    }
+                }
+            }
+            // same rule as every other read: each record shown is a READ row
+            for (AssignmentRecord item : history) {
+                record(connection, ContentType.MISSION, item.missionId(), session, AuditEventType.READ);
+            }
+            connection.commit();
+            return history;
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The mission history could not be listed.", exception);
+        }
+    }
+
+    @Override
+    public String portraitFor(int agentId, Session session) throws ProgramControlException {
+        require(access.canReadContent(session));
+        try (Connection connection = connect()) {
+            String stored = enumColumn(connection, "agents", "portrait", agentId);
+            if (stored == null) {
+                throw new ContentNotFoundException(agentId);
+            }
+            return stored;
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The portrait could not be read.", exception);
+        }
+    }
+
+    @Override
+    public void setPortrait(int agentId, String fileName, Session session)
+            throws ProgramControlException {
+        require(access.canCreateContent(session));
+        Objects.requireNonNull(fileName, "fileName cannot be null");
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE agents SET portrait = ? WHERE id = ?")) {
+                statement.setString(1, fileName);
+                statement.setInt(2, agentId);
+                if (statement.executeUpdate() == 0) {
+                    throw new ContentNotFoundException(agentId);
+                }
+            }
+            record(connection, ContentType.AGENT, agentId, session, AuditEventType.UPDATE);
+            connection.commit();
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The portrait could not be saved.", exception);
+        }
     }
 
     @Override

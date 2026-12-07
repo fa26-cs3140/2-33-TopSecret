@@ -1,5 +1,43 @@
 Database and Persistence
 
+HOMEWORK 8 - MEMBER D: MISSION HISTORY AND PORTRAITS
+
+  agent_mission_history
+    id INTEGER PRIMARY KEY AUTOINCREMENT
+    agent_id INTEGER NOT NULL REFERENCES agents(id) ON DELETE CASCADE
+    mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE
+    assigned_at TEXT NOT NULL
+    ended_at TEXT NULL
+
+  agents.portrait TEXT NOT NULL DEFAULT ''
+
+mission_agents holds only the current assignments, and setAgentStatus deletes
+rows from it, so it cannot answer which missions an agent has served on. History
+is therefore a separate table. A row opens when an assignment is added
+(assignAgent, and addMission for its first agent) and is given ended_at when
+setAgentStatus removes the assignment. ended_at is NULL while the assignment is
+current. Each change is written in the same transaction as the assignment change.
+assignAgent opens a row only when the assignment is new, so assigning an agent
+already on the mission adds no history.
+
+Existing databases gain the table through CREATE TABLE IF NOT EXISTS. On every
+start, each mission_agents row that has no open history row receives one, dated
+by the mission's date, so assignments made before the table existed and the
+imported sample data appear in history. Deleting an agent or a mission deletes
+its history rows (ON DELETE CASCADE). Reading history is audited as a READ for
+each mission shown.
+
+agents.portrait holds the generated file name of the agent's portrait, or an
+empty string for none. It arrives by ALTER TABLE guarded by a column check, as
+the status columns did. Only the name is stored. The image is a file under
+data/portraits/ named <uuid>.png or <uuid>.jpg, created by the first upload and
+excluded from git. Agent ids can be reused after a delete, so the name belongs
+to the row and a reused id cannot inherit another agent's picture. A name read
+back from the database is matched against a strict pattern before any file is
+opened, so a changed value cannot point outside the folder. Replacing a portrait
+writes the new file, records its name, then deletes the old file; a failed
+update deletes the new file again.
+
 HOMEWORK 8 - MISSION BRIEFS
 
 No schema migration is needed for Member B. addBrief inserts title/date/text
@@ -301,6 +339,18 @@ TESTS
   HttpWebServerLifecycleSqliteTest
       Repeated shutdown does not reopen released storage or revoke newer sessions.
 
+  AssignmentRecordTest, SqliteContentServiceHistoryTest
+      History rows open and close with assignments, backfill of existing rows,
+      ordering, cascades and the audit of reads.
+
+  PortraitStoreTest, SqliteContentServicePortraitTest
+      File type by first bytes, size limit, generated names, refusal of any
+      other name, and the portrait column with its audit and role checks.
+
+  WebMultipartDataTest, WebCsrfTest, HtmlViewPortraitTest, HttpWebPortraitSqliteTest
+      Upload parsing, per-session tokens, the form and image markup, and the
+      upload, display and refusal paths over real HTTP with SQLite.
+
 All test databases use temporary folders and do not alter data/missions.db.
 
 
@@ -335,5 +385,5 @@ not the column being written:
   whole change, naming it. The operator assigns another agent to that mission,
   or makes the mission inactive, and tries again.
 
-setAgentStatus is the only place a mission_agents row is removed. A persistent
-assignment history (homework 8 feature h) needs its record written there.
+setAgentStatus is the only place a mission_agents row is removed. It also ends
+the agent's open agent_mission_history rows there, in the same transaction.

@@ -1,5 +1,26 @@
 Content and Relationship Model
 
+HOMEWORK 8 - MEMBER D: MISSION HISTORY AND PORTRAITS
+
+  missionHistoryFor(agentId, session)       every assignment of an agent
+  portraitFor(agentId, session)             stored portrait file name, or ""
+  setPortrait(agentId, fileName, session)   record the file name (admin only)
+
+missionHistoryFor returns AssignmentRecord values: missionId, missionTitle,
+assignedAt and endedAt, in the order the assignments were made. endedAt is
+empty while the assignment is current, and current() reports that. A mission
+appears once per assignment, so an agent reassigned after leaving shows two
+entries. ContentText.history formats an entry as "<id>. <title> (<day> to
+present)" or "(<day> to <day>)" and is used by both the terminal and the web.
+
+Portraits are kept outside ContentType.fields: the generic forms never see them
+and no field validation applies. PortraitStore (model) writes and reads the image
+files; the service stores only the name. setPortrait needs the role that can
+create content and is audited as an UPDATE of the agent. portraitFor is a plain
+column read and is not audited. An unknown agent raises ContentNotFoundException.
+The store accepts only PNG and JPEG by their first bytes, at most 2 MB, and
+generates the file name itself.
+
 HOMEWORK 8 - MISSION BRIEFS
 
 ContentService.addBrief(values, missionId, session) returns the new brief ID

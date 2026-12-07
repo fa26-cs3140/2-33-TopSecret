@@ -30,4 +30,15 @@ public final class ContentText {
                 + entry.getEventType() + " | " + entry.getContentType() + " #" + entry.getContentId())
                 .collect(Collectors.joining("\n"));
     }
+
+    /** One history line, shared by the terminal and the web: "3. Operation Nightfall (2026-12-04 to present)". */
+    public static String history(AssignmentRecord record) {
+        return record.missionId() + ". " + record.missionTitle() + " ("
+                + day(record.assignedAt()) + " to "
+                + (record.current() ? "present" : day(record.endedAt())) + ")";
+    }
+
+    private static String day(String timestamp) {
+        return timestamp.length() > 10 ? timestamp.substring(0, 10) : timestamp;
+    }
 }

@@ -78,6 +78,13 @@ public interface ContentService {
     /** The missions that agent is assigned to. */
     List<ContentEntry> missionsFor(int agentId, Session session) throws ProgramControlException;
 
+    /**
+     * Every mission the agent has been assigned to, current or ended, oldest
+     * assignment first. Empty when the agent has none or is unknown. Each
+     * mission shown is audited as a READ.
+     */
+    List<AssignmentRecord> missionHistoryFor(int agentId, Session session) throws ProgramControlException;
+
     /** The facility an agent belongs to, empty when the agent is unknown. */
     Optional<ContentEntry> facilityOf(int agentId, Session session) throws ProgramControlException;
 
@@ -121,4 +128,10 @@ public interface ContentService {
      */
     void setAgentStatus(int agentId, AgentStatus status, Session session)
             throws ProgramControlException;
+
+    /** The stored file name of the agent's portrait, empty when there is none. */
+    String portraitFor(int agentId, Session session) throws ProgramControlException;
+
+    /** Record the stored file name of an agent's portrait, replacing any earlier one. Audited. */
+    void setPortrait(int agentId, String fileName, Session session) throws ProgramControlException;
 }

@@ -132,9 +132,19 @@ public final class HtmlView {
     }
 
     public String record(String title, List<Field> fields, List<Link> actions) {
+        return record(title, fields, actions, null, null);
+    }
+
+    /** A record page that can show one image (an agent's portrait) under its heading. */
+    public String record(String title, List<Field> fields, List<Link> actions,
+                         String imageSrc, String imageAlt) {
         Objects.requireNonNull(fields, "fields cannot be null");
-        StringBuilder body = new StringBuilder("<h1>").append(escape(title))
-                .append("</h1>\n<table>\n<tbody>\n");
+        StringBuilder body = new StringBuilder("<h1>").append(escape(title)).append("</h1>\n");
+        if (imageSrc != null) {
+            body.append("<img class=\"portrait\" src=\"").append(escape(imageSrc))
+                    .append("\" alt=\"").append(escape(imageAlt == null ? "" : imageAlt)).append("\">\n");
+        }
+        body.append("<table>\n<tbody>\n");
         for (Field field : fields) {
             body.append("<tr><th scope=\"row\">").append(escape(field.label()))
                     .append("</th><td>");
@@ -157,6 +167,24 @@ public final class HtmlView {
         appendLinks(body, actions);
         body.append("</ul></nav>");
         return document(title, body.toString());
+    }
+
+    /** The administrator's upload form: a multipart post with one file input and no script. */
+    public String portraitForm(int agentId, String agentName, String csrf, String error) {
+        StringBuilder body = new StringBuilder("<h1>Upload portrait</h1>\n<p>Agent: ")
+                .append(escape(agentName)).append("</p>\n");
+        if (error != null) {
+            body.append("<p role=\"alert\">").append(escape(error)).append("</p>\n");
+        }
+        body.append("<form method=\"post\" action=\"/portrait/upload\" enctype=\"multipart/form-data\">\n");
+        hidden(body, "csrf", csrf);
+        hidden(body, "agent_id", Integer.toString(agentId));
+        body.append("<label for=\"portrait\">PNG or JPEG image, 2 MB or smaller</label>\n")
+                .append("<input type=\"file\" id=\"portrait\" name=\"portrait\" ")
+                .append("accept=\"image/png,image/jpeg\" required>\n")
+                .append("<button type=\"submit\">Upload</button></form>\n<a href=\"/record?type=agents&id=")
+                .append(agentId).append("\">Cancel</a>");
+        return document("Upload portrait", body.toString());
     }
 
     public String audit(List<AuditRow> entries) {
@@ -353,6 +381,8 @@ public final class HtmlView {
             h1{font-size:1.55rem;margin:0 0 1rem;border-bottom:2px solid #c8d4e0;\
             padding-bottom:.4rem}
             a{color:#1d5c8f}
+            img.portrait{display:block;max-width:12rem;max-height:16rem;margin:0 0 1rem;\
+            border:1px solid #c8d4e0;border-radius:4px;background:#fff}
             table{border-collapse:collapse;width:100%;background:#fff;\
             border:1px solid #c8d4e0;margin:0 0 1rem}
             th,td{border:1px solid #c8d4e0;padding:.45rem .6rem;text-align:left;\

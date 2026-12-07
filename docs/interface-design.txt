@@ -1,5 +1,22 @@
 Interface Design and Regression Checklist
 
+HOMEWORK 8 - MEMBER D
+
+Agent record pages (web) show the portrait under the heading when one exists,
+and a "mission history" row listing every mission the agent has served on, each a
+link to the mission, as "<id>. <title> (<day> to present)" or "(<day> to <day>)".
+Administrators also see Upload portrait, which opens GET /portrait/new?agent_id=N:
+a multipart form with the session CSRF token, the agent id and one file input
+(PNG or JPEG, 2 MB or smaller). POST /portrait/upload stores the image and returns
+to the agent record with 303. A refused image returns 400 with the form and the
+reason. GET /portrait?id=N returns the image to any signed-in user; an agent
+without a portrait returns 404. Standard users opening the form or posting get
+403, a wrong method 405, an unknown agent 404 and malformed forms 400.
+The terminal prints "Mission history: ..." when an agent is read ("None" when
+empty) and has no portrait feature. The content policy is
+default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self';
+frame-ancestors 'none'. There is still no JavaScript.
+
 HOMEWORK 8 - MEMBER B
 
 Mission detail: Add brief (admin) opens /new?type=briefs&mission_id=N.
@@ -29,7 +46,8 @@ ContentController coordinates shared terminal/web list/read/audit operations.
 The HTTP controller supplies links, fields and audit rows to HtmlView, which
 renders escaped HTML lists, tables and forms, styled by one stylesheet held
 in the shared page shell and carrying the navigation block on every
-signed-in page. No JavaScript and no images are used. ContentText formats terminal
+signed-in page. No JavaScript is used; the only images are agent portraits served from this
+server. ContentText formats terminal
 records and shared list titles. WebEditingHandler uses the controller's
 WebEditingWorkflow implementation; WebFormData handles bounded UTF-8 requests.
 Agent forms use a facility dropdown. New missions require facility and first-agent

@@ -1,5 +1,18 @@
 Top Secret - release snapshot
 
+December 6, 2026 - Homework 8 Member D: mission history and portraits
+  Added agent_mission_history, written in the same transaction as every change to
+  mission_agents (assignAgent, addMission, setAgentStatus) and backfilled for
+  assignments that predate it. missionHistoryFor returns AssignmentRecord values
+  that the terminal and the web record page both show through ContentText.history.
+  Added web-only agent portraits. An administrator uploads a PNG or JPEG of at
+  most 2 MB through a multipart form with a session CSRF token. PortraitStore
+  decides the type from the file's first bytes, writes it to data/portraits/
+  under a generated name, and agents.portrait stores only that name. The page
+  shows it to every signed-in user. WebMultipartData and WebCsrf are new; the
+  content policy gains img-src 'self' and nothing else. data/portraits/ is
+  ignored by git. See homework8-member-d-week2.md.
+
 December 4, 2026 - Homework 8 Member A: mission rules and statuses
   Added MissionRules (Moscow/London), MissionStatus (Active/Inactive) and
   AgentStatus (Active/Inactive/Dead) as model enums carrying their display

@@ -71,4 +71,31 @@ class ContentControllerTest {
         assertEquals(Optional.of(entry), controller.missionOf(3, reader));
         assertEquals(List.of(hit), controller.search("ghost", reader));
     }
+
+    @Test
+    void missionHistoryPassesThroughToTheModel() throws Exception {
+        ContentService service = mock(ContentService.class);
+        ContentController controller = new ContentController(service, mock(AuthenticationService.class));
+        Session reader = new Session("reader", Role.STANDARD);
+        AssignmentRecord record = new AssignmentRecord(3, "Nightfall", "2026-12-06T10:00:00", "");
+        when(service.missionHistoryFor(4, reader)).thenReturn(List.of(record));
+
+        assertEquals(List.of(record), controller.missionHistoryFor(4, reader));
+    }
+
+    @Test
+    void portraitsPassThroughAndOnlyAnAdministratorMayChangeThem() throws Exception {
+        ContentService service = mock(ContentService.class);
+        ContentController controller = new ContentController(service, mock(AuthenticationService.class));
+        Session admin = new Session("admin", Role.ADMIN);
+        Session reader = new Session("reader", Role.STANDARD);
+        when(service.portraitFor(4, reader)).thenReturn("a.png");
+
+        assertEquals("a.png", controller.portraitFor(4, reader));
+        controller.setPortrait(4, "b.png", admin);
+        verify(service).setPortrait(4, "b.png", admin);
+        assertThrows(ProgramControlException.class, () -> controller.setPortrait(4, "b.png", reader));
+        verify(service, never()).setPortrait(4, "b.png", reader);
+        assertThrows(WebValidationException.class, () -> controller.setPortrait(0, "b.png", admin));
+    }
 }
