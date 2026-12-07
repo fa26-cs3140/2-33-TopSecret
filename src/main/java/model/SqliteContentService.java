@@ -666,13 +666,17 @@ public class SqliteContentService implements ContentService {
         try (PreparedStatement facility = connection.prepareStatement(
                 "INSERT OR IGNORE INTO mission_facilities (mission_id, facility_id) VALUES (?, ?)");
              PreparedStatement agent = connection.prepareStatement(
-                     "INSERT OR IGNORE INTO mission_agents (mission_id, agent_id) VALUES (?, ?)")) {
+                     "INSERT OR IGNORE INTO mission_agents (mission_id, agent_id) "
+                             + "SELECT m.id, a.id FROM missions m JOIN agents a ON a.id = ? "
+                             + "WHERE m.id = ? AND m.status = 'ACTIVE' AND a.status = 'ACTIVE' "
+                             + "AND NOT EXISTS (SELECT 1 FROM mission_agents ma WHERE ma.mission_id = m.id) "
+                             + "AND NOT EXISTS (SELECT 1 FROM agent_mission_history h WHERE h.mission_id = m.id)")) {
             for (int index = 0; index < missionIds.size(); index++) {
                 facility.setInt(1, missionIds.get(index));
                 facility.setInt(2, facilityIds.get(index % facilityIds.size()));
                 facility.addBatch();
-                agent.setInt(1, missionIds.get(index));
-                agent.setInt(2, agentIds.get(index % agentIds.size()));
+                agent.setInt(1, agentIds.get(index % agentIds.size()));
+                agent.setInt(2, missionIds.get(index));
                 agent.addBatch();
             }
             facility.executeBatch();

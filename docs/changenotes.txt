@@ -1,5 +1,11 @@
 Top Secret - release snapshot
 
+December 7, 2026 - Startup assignment regression
+  Initial relationship seeding now skips missions with existing assignments or
+  assignment history and checks both statuses. Restarting cannot restore an
+  assignment that ended when an agent became inactive or dead. A regression
+  verifies two consecutive initializations preserve the ended history entry.
+
 December 6, 2026 - Homework 8 Member D: mission history and portraits
   Added agent_mission_history, written in the same transaction as every change to
   mission_agents (assignAgent, addMission, setAgentStatus) and backfilled for

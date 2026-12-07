@@ -150,6 +150,23 @@ class SqliteContentServiceHistoryTest {
     }
 
     @Test
+    void restartingDoesNotRestoreAnEndedAssignmentToADeadAgent() throws Exception {
+        SqliteContentService service = service();
+        int mission = service.addMission(NIGHTFALL, 1, 1, admin);
+        service.assignAgent(mission, 2, admin);
+        service.setAgentStatus(1, AgentStatus.DEAD, admin);
+
+        service.initialize();
+        service.initialize();
+
+        assertTrue(service.missionsFor(1, reader).isEmpty());
+        assertEquals(List.of("Nightjar"), service.agentsFor(mission, reader).stream()
+                .map(entry -> entry.values().get(0)).toList());
+        assertEquals(1, service.missionHistoryFor(1, reader).size());
+        assertFalse(service.missionHistoryFor(1, reader).get(0).current());
+    }
+
+    @Test
     void assignmentsThatPredateTheTableAreBackfilledOnStartup() throws Exception {
         SqliteContentService service = service();
         service.addMission(NIGHTFALL, 1, 1, admin);
