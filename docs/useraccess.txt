@@ -52,6 +52,13 @@ Unknown role values and records with more than three fields are rejected.
 Tests cover role parsing, sessions, credential value semantics, every capability,
 role changes through mocked and real credential stores, menu visibility, and the
 message capabilities for administrators, standard users and no session.
+PORTRAITS AND HISTORY (HOMEWORK 8 MEMBER D)
+
+Any signed-in user may read an agent's mission history and load its portrait.
+Opening the upload form and uploading a portrait need the role that can create
+content (administrator); the model, the controller and the web handler each
+check it, and the upload also needs the session's CSRF token.
+
 WEB ACCESS (HOMEWORK 7 MEMBER B)
 
 All web application pages require a valid server-issued session cookie. The root

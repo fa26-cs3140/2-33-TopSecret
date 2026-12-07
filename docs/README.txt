@@ -1,11 +1,27 @@
 Top Secret
 
+HOMEWORK 8 - MEMBER D
+
+Feature h, agent mission history: every assignment of an agent to a mission is
+kept in the agent_mission_history table, so it survives the agent being made
+inactive or dead. Reading an agent lists every mission it has served on, with
+the dates, in the terminal ("Mission history") and on the web record page.
+Feature i, portraits (web only): an administrator opens Upload portrait on an
+agent record and chooses a PNG or JPEG of at most 2 MB. The image is stored
+under data/portraits/ with a generated name and shown on the agent page to every
+signed-in user. The server decides the file type from the file's first bytes, not
+from its name. No JavaScript is used; the content policy allows images from the
+same origin only. data/portraits/ is not committed. Details: database.txt,
+content-model.txt, interface-design.txt and homework8-member-d-week2.md.
+
 HOMEWORK 8 - MEMBER B
 
 Work allocation and review backlog: homework8-plan.md.
 Week-one delivery and verification: homework8-member-b-week1.md.
 Week-two allocation/status: homework8-week2-allocation.txt.
 Week-two Member B review/testing: homework8-member-b-week2.txt.
+Week-one and week-two Member D reports: homework8-member-d-week1.md and
+homework8-member-d-week2.md.
 Current diagrams: SystemClasses.pdf, DatabaseERD.pdf, WebWireframes.pdf.
 Regenerate their HTML and PDF together with node docs/render-hw7-docs.cjs;
 the script retains its existing name but generates the current diagrams.

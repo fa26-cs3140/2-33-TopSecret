@@ -4,8 +4,8 @@ See homework8-plan.md for four equal-effort feature blocks and the first-week
 backlog. Week-two status/allocation: homework8-week2-allocation.txt. B's c/f
 implementation was delivered early in week one; its week-two review, expanded
 regressions and packaged system test are in homework8-member-b-week2.txt.
-A, C and D implementation remains outstanding. The current full suite has five
-failures in C's merged week-one contracts. Every member must execute their own
+Member D's features h and i are implemented; see homework8-member-d-week2.md.
+Status for A and C is in their own week-two reports. Every member must execute their own
 system test before the deadline. Current diagrams include B's completed workflow;
 week-two B verification introduces no class/schema/form-layout changes.
 

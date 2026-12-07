@@ -35,7 +35,9 @@ SEARCH, RELATED RECORDS AND SESSIONS
   14) Manage web sessions   administrators only; lists sessions, then asks for the full token to revoke
 
 Search covers every text field of every record type, ignoring case. Reading an agent
-also shows its facility and missions; a facility shows its agents and missions; a
+also prints "Mission history: ..." listing every assignment, oldest first, as
+"<id>. <title> (<day> to present)" or "(<day> to <day>)", or None, after its
+facility and missions; a facility shows its agents and missions; a
 country shows its facilities; a brief shows its mission. Sessions list the username, full issued token, creation time and last activity.
 Only an administrator can list or revoke them.
 
