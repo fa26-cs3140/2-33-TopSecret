@@ -31,5 +31,19 @@ Known gap: an upload larger than the request limit (2 MB plus 16 KB) answers 413
 ## Diagrams
 `SystemClasses`, `DatabaseERD` and `WebWireframes` each gained a Member D page and were regenerated with `node docs/render-hw7-docs.cjs`. The type index page now uses four columns so the longer lists do not overlap.
 
-## Verification and system test
-Recorded in the final section after the full build and the personal system test have been run.
+## Verification
+December 6, 2026, on branch hw8-member-d at d83a5ad.
+
+`./gradlew clean build` passed: 855 tests, no failures, errors or skipped tests. JaCoCo reported 527 of 527 methods covered, so the per-class 100% method gate passed. The executable jar built.
+
+## System test (Jack)
+Run from a scratch copy of the project with its own empty `data/` folder, so the real database and credentials were not touched. A fresh admin account and a standard user named reader were created in the terminal.
+
+As administrator:
+- Agent #1 shows its uploaded portrait under the heading and a "mission history" row listing all nine of its missions as "date to present", each linked. This matches the missions row, which is the startup backfill from the sample data.
+- Edit record and Upload portrait appear for the administrator.
+
+As the standard user:
+- The portrait and mission history show on the agent page; Edit record and Upload portrait do not.
+- Opening `/portrait/new?agent_id=2` directly shows the administrator-required page.
+- An agent with no portrait shows no image. `/portrait?id=2` and `/portrait?id=abc` return their error pages, and a signed-out visit to `/portrait?id=1` goes to the login page. All behaved as specified.
