@@ -4,9 +4,25 @@ The week-one backlog and estimates are in homework8-plan.md. The dated
 week-two allocation records the state at the start of that week. See team.txt
 for delivered features and individual reports.
 
-The integrated clean build at 4ea59f9 passed all 855 tests and built the JAR.
-JaCoCo covered 527 of 527 methods and passed the per-class method gate.
-To reproduce, run ./gradlew clean check jar from the repository root.
+December 7, 2026 - integrated review verification (agent-executed)
+
+Runtime fixes through 9e6642b preserve ended assignments on restart, end current
+assignments when a mission becomes inactive, and save web fields and selectors
+atomically. The final migration regression starts with real pre-HW8 tables
+without rules/status columns, preserves their records and verifies two startups.
+
+The final clean build, including that corrected regression, passed all 862
+tests with zero failures, errors or skips and built the JAR. JaCoCo covered
+529 of 529 methods and passed the unchanged per-class 100% method gate.
+
+Command run from the repository root with JDK 21 and the installed cache:
+  gradlew.bat -g C:/Users/mateo/.gradle --offline clean check jar
+
+The packaged smoke test also passed against the same runtime source. It checked
+terminal setup, creation/editing of all five types, relationships, authentication,
+private messaging/read state, audit access, validation, CSRF, mission-linked
+briefs, JSON/Unicode exports and persistence across an executable server restart.
+This is agent-run evidence; it does not replace the personal runs below.
 
 System testing and submission
 

@@ -1,5 +1,11 @@
 Top Secret - release snapshot
 
+December 7, 2026 - Legacy migration test and final verification
+  Replaced the already-migrated database fixture with actual pre-HW8 tables
+  lacking rules/status columns. The test checks preservation, defaults and
+  repeated startup. Final clean check/jar: 862 tests pass, 529/529 methods
+  covered. The executable system test also passes; see development-plan.txt.
+
 December 7, 2026 - Atomic web edits
   Mission and agent form submissions now parse all selectors and validate their
   fields before writing, then save fields, statuses, assignments, history and a

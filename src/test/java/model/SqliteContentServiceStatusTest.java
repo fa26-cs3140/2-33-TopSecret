@@ -361,19 +361,34 @@ class SqliteContentServiceStatusTest {
 
     @Test
     void aDatabaseWrittenBeforeTheColumnsExistedGainsThemWithDefaults() throws Exception {
-        SqliteContentService service = service();
-        int id = mission(service);
-
-        // Reopening runs createSchema again over a database that already holds
-        // rows, which is the path a developer's existing data/missions.db takes.
+        Path database = temporary.resolve("status.db");
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE missions (id INTEGER PRIMARY KEY, title TEXT NOT NULL, "
+                    + "brief TEXT NOT NULL, date TEXT NOT NULL)");
+            statement.executeUpdate("CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+                    + "abbreviation TEXT NOT NULL)");
+            statement.executeUpdate("CREATE TABLE agents (id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+                    + "date_of_birth TEXT NOT NULL, date_of_death TEXT NOT NULL, notes TEXT NOT NULL, "
+                    + "facility_id INTEGER NOT NULL REFERENCES facilities(id))");
+            statement.executeUpdate("INSERT INTO facilities VALUES (1, 'Blackwood Annex', 'BWA')");
+            statement.executeUpdate("INSERT INTO agents VALUES (1, 'Cardinal', '1931-02-14', '', 'Langley.', 1)");
+            statement.executeUpdate("INSERT INTO missions VALUES "
+                    + "(1, 'Operation Nightfall', 'Watch the north gate.', '2026-12-04')");
+        }
         SqliteAuditLogRepository audit =
-                new SqliteAuditLogRepository(temporary.resolve("status.db"));
-        SqliteContentService reopened = new SqliteContentService(
-                temporary.resolve("status.db"), audit, mock(FileHandler.class));
+                new SqliteAuditLogRepository(database);
+        audit.initialize();
+        SqliteContentService reopened = new SqliteContentService(database, audit, mock(FileHandler.class));
+        reopened.initialize();
         reopened.initialize();
 
-        assertEquals(MissionRules.LONDON, reopened.rulesFor(id, reader));
-        assertEquals(MissionStatus.ACTIVE, reopened.missionStatusFor(id, reader));
+        assertEquals(NIGHTFALL, reopened.read(ContentType.MISSION, 1, reader).values());
+        assertEquals("Cardinal", reopened.read(ContentType.AGENT, 1, reader).values().getFirst());
+        assertEquals(MissionRules.LONDON, reopened.rulesFor(1, reader));
+        assertEquals(MissionStatus.ACTIVE, reopened.missionStatusFor(1, reader));
         assertEquals(AgentStatus.ACTIVE, reopened.agentStatusFor(1, reader));
+        assertEquals(1, reopened.agentsFor(1, reader).size());
+        assertEquals(1, reopened.missionHistoryFor(1, reader).size());
     }
 }
