@@ -102,9 +102,10 @@ public final class HttpWebServer implements WebServerController {
             // style-src is stated explicitly because it otherwise falls back to
             // default-src, and 'none' would make the browser refuse the
             // stylesheet the page shell carries. Scripts and images stay
-            // refused by default-src, which is what the assignment wants.
+            // refused by default-src, which is what the assignment wants. Images
+            // are allowed from this server only, for the agent portraits.
             exchange.getResponseHeaders().set("Content-Security-Policy",
-                    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+                    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; "
                             + "frame-ancestors 'none'");
             route(exchange);
         } catch (IllegalArgumentException exception) {
@@ -357,8 +358,18 @@ public final class HttpWebServer implements WebServerController {
             if (type == ContentType.MISSION) {
                 actions.add(new HtmlView.Link("Add brief", "/new?type=briefs&mission_id=" + id));
             }
+            if (type == ContentType.AGENT && portraitHandler != null) {
+                actions.add(new HtmlView.Link("Upload portrait", "/portrait/new?agent_id=" + id));
+            }
         }
-        return view.record(type.table + " #" + id, fields, actions);
+        String imageSrc = null;
+        String imageAlt = null;
+        if (type == ContentType.AGENT && portraitHandler != null
+                && !content.portraitFor(id, session).isEmpty()) {
+            imageSrc = "/portrait?id=" + id;
+            imageAlt = "Portrait of " + ContentText.title(type, entry);
+        }
+        return view.record(type.table + " #" + id, fields, actions, imageSrc, imageAlt);
     }
 
     private static HtmlView.Field linked(String label, ContentType type, List<ContentEntry> entries) {
