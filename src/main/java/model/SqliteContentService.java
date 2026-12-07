@@ -492,6 +492,10 @@ public class SqliteContentService implements ContentService {
                 statement.executeUpdate("ALTER TABLE agents ADD COLUMN status TEXT NOT NULL "
                         + "DEFAULT '" + AgentStatus.DEFAULT.name() + "'");
             }
+            // the portrait is a generated file name; the image itself lives on disk
+            if (!columnExists(connection, "agents", "portrait")) {
+                statement.executeUpdate("ALTER TABLE agents ADD COLUMN portrait TEXT NOT NULL DEFAULT ''");
+            }
             if (!columnExists(connection, "briefs", "mission_id")) {
                 statement.executeUpdate("ALTER TABLE briefs ADD COLUMN mission_id INTEGER NULL "
                         + "REFERENCES missions(id) ON DELETE SET NULL");
@@ -1214,13 +1218,38 @@ public class SqliteContentService implements ContentService {
 
     @Override
     public String portraitFor(int agentId, Session session) throws ProgramControlException {
-        throw new UnsupportedOperationException("Week two: portrait");
+        require(access.canReadContent(session));
+        try (Connection connection = connect()) {
+            String stored = enumColumn(connection, "agents", "portrait", agentId);
+            if (stored == null) {
+                throw new ContentNotFoundException(agentId);
+            }
+            return stored;
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The portrait could not be read.", exception);
+        }
     }
 
     @Override
     public void setPortrait(int agentId, String fileName, Session session)
             throws ProgramControlException {
-        throw new UnsupportedOperationException("Week two: portrait");
+        require(access.canCreateContent(session));
+        Objects.requireNonNull(fileName, "fileName cannot be null");
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE agents SET portrait = ? WHERE id = ?")) {
+                statement.setString(1, fileName);
+                statement.setInt(2, agentId);
+                if (statement.executeUpdate() == 0) {
+                    throw new ContentNotFoundException(agentId);
+                }
+            }
+            record(connection, ContentType.AGENT, agentId, session, AuditEventType.UPDATE);
+            connection.commit();
+        } catch (SQLException exception) {
+            throw new ProgramControlException("The portrait could not be saved.", exception);
+        }
     }
 
     @Override

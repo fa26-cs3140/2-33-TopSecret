@@ -95,11 +95,13 @@ public class ContentController implements WebEditingWorkflow {
     }
 
     public String portraitFor(int agentId, Session session) throws ProgramControlException {
-        throw new UnsupportedOperationException("Week two: portrait");
+        return content.portraitFor(agentId, session);
     }
 
     public void setPortrait(int agentId, String fileName, Session session) throws ProgramControlException {
-        throw new UnsupportedOperationException("Week two: portrait");
+        requireEditor(session);
+        requireId(agentId);
+        content.setPortrait(agentId, fileName, session);
     }
 
     public Optional<ContentEntry> facilityOf(int agentId, Session session) throws ProgramControlException {
