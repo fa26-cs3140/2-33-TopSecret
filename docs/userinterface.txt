@@ -26,7 +26,7 @@ and a logout form provide navigation. Session cookies have browser lifetime;
 logout, revocation by an administrator, or 30 minutes without a request ends
 access. Passwordless accounts must finish
 setup in the terminal. Web account management remains unavailable. See
-WebWireframes.pdf and homework7-member-b-week2.md.
+WebWireframes.pdf and interface-design.txt.
 
 
 SEARCH, RELATED RECORDS AND SESSIONS

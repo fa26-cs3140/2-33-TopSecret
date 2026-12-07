@@ -13,7 +13,7 @@ planning, tests and compiling stubs. Other members' features remain planned.
   existing form rendering, date validation, CSRF and audited lookups are reused;
   JSON string encoding is isolated in `MissionBriefJson`.
 - Class diagram, ERD and wireframes updated in place, both HTML and PDF, using
-  the canonical `render-hw7-docs.cjs` generator. Current diagrams describe only
+  the canonical `render-diagrams.cjs` generator. Current diagrams describe only
   implemented runtime behavior; no old-version diagram copies were added.
 - Tests and stubs committed and pushed before implementation: three model
   tests failed at `addBrief`'s compiling stub; three form contracts failed

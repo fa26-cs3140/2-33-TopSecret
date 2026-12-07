@@ -128,7 +128,7 @@ candidate for homework 9.
 
 ## Task 3 - Design documents
 
-The three shared documents now have one generator, `docs/render-hw7-docs.cjs`,
+The three shared documents now have one generator, `docs/render-diagrams.cjs`,
 which C consolidated during homework 7; the older per-member scripts are
 two-line compatibility entry points that delegate to it. Members add content by
 appending to its `classes`, `erd` and `frames` arrays, which is how B added the

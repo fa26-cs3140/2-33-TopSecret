@@ -29,40 +29,12 @@ December 4, 2026 - Homework 8 Member A: mission rules and statuses
   current value chosen, and in the terminal as missions 9/10 and agents 6.
   A refusal from the assignment rules is reported beside the form rather than as
   a server error.
-  setAgentStatus is now the only place a mission_agents row is removed, which is
-  where feature h needs its history row. See homework8-member-a-week1.md and
-  homework8-member-a-week2.md.
 
-Homework 7 release snapshot
-Updated November 20, 2026
+December 4, 2026 — Member C
+  Added recipient notices in web navigation and the terminal menu, and exact
+  username filtering and date ordering in the administrator audit view.
 
-- Styled HTML and shared navigation/logout; no JavaScript or images.
-- Countries imported from countries.txt; editable country names and facility
-  assignments display through relationships.
-- Administrator web create/edit forms with CSRF, current-role checks, bounded
-  UTF-8 parsing, validation redisplay and audit records.
-- Facility country selection is optional in browser forms: Unassigned for new
-  records, Keep current country for edits. Agent and mission choices stay required.
-- Private web messaging for all roles; agent dropdown, Read/Unread indicator,
-  POST Open and persistent first-read timestamp. No message audit events.
-- Clickable related records, text search and transactionally audited deletes.
-- Persistent web sessions with sliding 30-minute inactivity timeout. Terminal
-  administrators list the full issued token, username and activity times and
-  revoke by exact token. The token correction is included in Member D PR #7.
-- Repeated shutdown is harmless and cannot revoke newer sessions after a restart.
-- Current class/ER diagrams and wireframes are generated together. Superseded
-  Homework 6 documentation is omitted; previous revisions remain in Git history.
+November 23, 2026 — Member B
+  Added mission-linked brief creation and authenticated JSON downloads.
 
-VERIFICATION
-
-./gradlew clean check jar passed on November 20 at d9c1696: 721 tests, zero failures,
-errors or skipped tests, 431/431 methods covered, unchanged per-class 100% method
-gate passed, executable JAR built. Member C PR #8 is merged into main.
-Editing integration tests now exercise real credentials and persistent sessions:
-expiry, terminal revocation, role demotion, country reassignment and audit rollback.
-The expanded executable JAR system test passes all five content types, country
-rename propagation, related links, shared navigation and private web messaging.
-Run it after the suite, since both use port 3002. Personal system-test signoffs
-and course submission remain human release steps; see the per-member confirmation
-table in development-plan.txt, the Member B Week 2 report and the optional manual
-path in homework7-member-c-system-test.md.
+Integrated verification is recorded in development-plan.txt.

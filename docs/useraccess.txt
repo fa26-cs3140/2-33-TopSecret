@@ -59,7 +59,7 @@ Opening the upload form and uploading a portrait need the role that can create
 content (administrator); the model, the controller and the web handler each
 check it, and the upload also needs the session's CSRF token.
 
-WEB ACCESS (HOMEWORK 7 MEMBER B)
+WEB ACCESS
 
 All web application pages require a valid server-issued session cookie. The root
 login form is public. The server resolves each current account/role on protected

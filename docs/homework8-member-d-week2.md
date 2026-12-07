@@ -29,7 +29,7 @@ Written first and committed failing, then made to pass:
 Known gap: an upload larger than the request limit (2 MB plus 16 KB) answers 413, but this is not exercised over HTTP because the client sees the connection reset. The 2 MB rule itself is tested through `PortraitStore` and over HTTP with an image just over 2 MB.
 
 ## Diagrams
-`SystemClasses`, `DatabaseERD` and `WebWireframes` each gained a Member D page and were regenerated with `node docs/render-hw7-docs.cjs`. The type index page now uses four columns so the longer lists do not overlap.
+`SystemClasses`, `DatabaseERD` and `WebWireframes` each gained a Member D page and were regenerated with `node docs/render-diagrams.cjs`. The type index page now uses four columns so the longer lists do not overlap.
 
 ## Verification
 December 6, 2026, on branch hw8-member-d at d83a5ad.
