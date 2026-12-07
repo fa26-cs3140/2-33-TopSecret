@@ -157,12 +157,11 @@ MANUAL REGRESSION CHECKLIST
 DIAGRAMS
 
 SystemClasses.pdf, DatabaseERD.pdf and WebWireframes.pdf document the integrated
-Homework 7 implementation. Run `node docs/render-hw7-docs.cjs` to regenerate all
+Homework 8 implementation. Run `node docs/render-diagrams.cjs` to regenerate all
 three HTML/PDF pairs. A Chromium-based browser is required.
 
 MEMBER C SYSTEM TEST
 
-Follow homework7-member-c-system-test.md for the personal messaging test,
-including standard-user send, private inbox, read state, revocation and restart.
-The automated integration suite also checks inactivity expiry with a controllable
-clock. Every teammate still needs their own personal system-test signoff.
+Use homework8-member-c-week2.md for the cross-session message notice and
+audit filter test scenario. Individual verification status is recorded in
+development-plan.txt.

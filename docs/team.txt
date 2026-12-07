@@ -1,38 +1,13 @@
-Top Secret - Contributors
+Top Secret contributors — Homework 8
 
-Homework 8
+The team allocated six estimated effort points per member. All nine features
+are merged in main. Each owner's week-two report records their verification.
 
-Equal estimated effort: six points each. Full allocation, review backlog and
-shared contracts: homework8-plan.md. Proposed allocation, awaiting individual
-team confirmation; this record does not assert a team meeting or signoffs.
-
-A - Aarav: a (mission rules), b (mission status), g (agent status).
-B - Mateo: c (mission-linked brief creation), f (mission briefs JSON export).
-C - Rohan: d (new-message indicator), e (audit filtering/date sorting).
-D - Jack: h (agent mission history), i (portrait uploads).
-
-B's c/f implementation was delivered in week one. Week two retains the same
-six-point share and completes its regression review and executable system
-verification. See homework8-week2-allocation.txt and homework8-member-b-week2.txt.
-A, C and D features remain outstanding; C's week-one test contracts are merged.
-Every member must run a system test before the deadline; agent-run evidence
-does not represent any teammate's personal signoff.
-
-Previous cycle responsibilities (Homework 7)
-
-Current responsibilities for this four-member team.
-
-Team Member A - Aarav (RubiksCubingGod)
-  View: CSS styling for every page, the navigation block with log out, the
-  countries entity and the facility country property, and the -h help option.
-
-Team Member B - Mateo (mateoirinchev)
-  Control: the web editing workflow, create and edit forms, admin checks and
-  per-session CSRF.
-
-Team Member C - Rohan (RohanB2)
-  Messaging: the web messaging center, read state and the supplied country list.
-
-Team Member D - Jack (Zoxics)
-  Model: record writes and the audit log, related-record display, search over
-  all text fields, and web session administration with the inactivity timeout.
+A — Aarav (RubiksCubingGod) implemented mission rules, mission status and agent
+status (a, b and g). See homework8-member-a-week2.md.
+B — Mateo (mateoirinchev) implemented mission-linked brief creation and JSON
+download (c and f). See homework8-member-b-week2.txt.
+C — Rohan (RohanB2) implemented unread notices and web audit filtering and
+sorting (d and e). See homework8-member-c-week2.md.
+D — Jack (Zoxics) implemented agent mission history and disk-backed portraits
+(h and i). See homework8-member-d-week2.md.

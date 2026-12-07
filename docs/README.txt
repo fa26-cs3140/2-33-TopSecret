@@ -23,8 +23,7 @@ Week-two Member B review/testing: homework8-member-b-week2.txt.
 Week-one and week-two Member D reports: homework8-member-d-week1.md and
 homework8-member-d-week2.md.
 Current diagrams: SystemClasses.pdf, DatabaseERD.pdf, WebWireframes.pdf.
-Regenerate their HTML and PDF together with node docs/render-hw7-docs.cjs;
-the script retains its existing name but generates the current diagrams.
+Regenerate their HTML and PDF together with node docs/render-diagrams.cjs.
 
 Mission detail offers Add brief to administrators. The shared creation form
 preselects that mission; a successful save returns to the selected mission.
@@ -329,18 +328,15 @@ DOCUMENTATION
   docs/useraccess.txt        roles and authorization rules
   docs/auditlog.txt          event schema and recording behavior
   docs/changenotes.txt       current release snapshot
-  docs/homework7-member-c-plan.md    messaging design and completed integration
-  docs/homework7-member-c-system-test.md  browser evidence and personal test checklist
-  docs/homework7-member-d-plan.md    audit, related records, search and sessions
-  docs/homework7-member-a-week2.md   styling, countries and help delivery record
-  docs/homework7-member-b-week2.md   web editing delivery record
+  docs/team.txt              feature owners and links to their verification reports
+  docs/development-plan.txt  integrated results and submission checklist
   docs/SystemClasses.pdf     integrated classes, interfaces and dependencies
   docs/DatabaseERD.pdf       all content, message, audit and web-session tables
   docs/WebWireframes.pdf     current login, content, editing and messaging flows
 
 Regenerate the HTML and PDF diagrams with:
 
-  node docs/render-hw7-docs.cjs
+  node docs/render-diagrams.cjs
 
 Chrome, Edge or Chromium is required. This single generator replaces the older
 incremental diagram scripts. Current source files determine the class index.
