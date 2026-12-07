@@ -183,8 +183,7 @@ class HttpWebServerSqliteContentServiceTest {
             assertTrue(get(client, base + "/record?type=missions&id=" + mission).body()
                     .contains("Moscow Rules"));
 
-            // An inactive mission keeps its agent and still takes a brief.
-            assertEquals(1, content.agentsFor(mission, admin).size());
+            assertTrue(content.agentsFor(mission, admin).isEmpty());
             assertThrows(ProgramControlException.class, () -> content.assignAgent(mission, 2, admin));
 
             // A value outside the type is refused and nothing is stored.
@@ -219,7 +218,8 @@ class HttpWebServerSqliteContentServiceTest {
                     + "&date_of_death=&notes=Berlin.&facility_id=1&status=DEAD").statusCode());
             assertEquals(AgentStatus.DEAD, content.agentStatusFor(2, admin));
 
-            // The only agent of a mission cannot be stood down through the form.
+            content.setMissionStatus(mission, MissionStatus.ACTIVE, admin);
+            content.assignAgent(mission, 1, admin);
             String cardinal = get(client, base + "/edit?type=agents&id=1").body();
             assertEquals(400, post(client, base + "/update", "type=agents&id=1&csrf="
                     + csrf(cardinal) + "&name=Cardinal&date_of_birth=1931-02-14"

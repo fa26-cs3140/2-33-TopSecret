@@ -353,8 +353,10 @@ changed from the edit form or the terminal straight afterwards.
 
 What the statuses enforce:
 
-  An inactive mission takes on no further agents. It keeps the agents it
-  already has, and it still accepts briefs.
+  An inactive mission has no current agents and refuses new assignments. Making
+  it inactive ends its assignments while preserving mission history. It still
+  accepts briefs. Reactivating it permits explicit reassignment and does not
+  restore its previous agents.
 
   An inactive or dead agent cannot be assigned to a mission, and holds no
   current assignments: setting that status ends the assignments the agent held.

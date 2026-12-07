@@ -1,5 +1,12 @@
 Top Secret - release snapshot
 
+December 7, 2026 - Inactive mission assignments
+  Deactivation now ends all current mission assignments and closes their history
+  entries atomically with the status and audit update. Startup migrates the old
+  delete trigger and cleans up legacy inactive assignments. Reactivation does
+  not restore old assignments. Model and HTTP regressions cover this behavior,
+  restart persistence, legacy migration and rollback on audit failure.
+
 December 7, 2026 - Startup assignment regression
   Initial relationship seeding now skips missions with existing assignments or
   assignment history and checks both statuses. Restarting cannot restore an

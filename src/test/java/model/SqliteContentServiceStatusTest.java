@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -16,12 +17,9 @@ import static org.mockito.Mockito.mock;
 /**
  * A mission's rules and status, and an agent's status.
  *
- * Two standing invariants constrain these. A mission requires at least one
- * agent, enforced by protect_last_mission_agent_delete. An inactive mission
- * refuses new assignments but keeps the agents it has, because those two rules
- * would otherwise contradict each other. An inactive or dead agent holds no
- * current assignments at all, so the status change ends them, and is refused
- * when ending one would empty a mission.
+ * An inactive mission has no current agents. An inactive or dead agent has no
+ * current assignments. Ending the last assignment of an active mission is
+ * refused until the mission is deactivated or another agent covers it.
  */
 class SqliteContentServiceStatusTest {
 
@@ -133,18 +131,66 @@ class SqliteContentServiceStatusTest {
 
         assertThrows(ProgramControlException.class, () -> service.assignAgent(id, 2, admin));
 
-        assertEquals(1, service.agentsFor(id, reader).size());
+        assertTrue(service.agentsFor(id, reader).isEmpty());
     }
 
     @Test
-    void anInactiveMissionKeepsTheAgentsItAlreadyHad() throws Exception {
+    void deactivatingAMissionEndsItsAssignmentsAndPreservesHistory() throws Exception {
         SqliteContentService service = service();
         int id = mission(service);
+        service.assignAgent(id, 2, admin);
 
         service.setMissionStatus(id, MissionStatus.INACTIVE, admin);
+        service.initialize();
+        service.initialize();
 
-        assertEquals(List.of("Cardinal"), service.agentsFor(id, reader).stream()
-                .map(entry -> entry.values().get(0)).toList());
+        assertTrue(service.agentsFor(id, reader).isEmpty());
+        for (int agentId : List.of(1, 2)) {
+            assertTrue(service.missionsFor(agentId, reader).isEmpty());
+            assertEquals(1, service.missionHistoryFor(agentId, reader).size());
+            assertFalse(service.missionHistoryFor(agentId, reader).get(0).current());
+        }
+        service.setAgentStatus(1, AgentStatus.DEAD, admin);
+        assertEquals(AgentStatus.DEAD, service.agentStatusFor(1, reader));
+    }
+
+    @Test
+    void failedDeactivationAuditRollsBackStatusAssignmentsAndHistory() throws Exception {
+        SqliteContentService service = service();
+        int id = mission(service);
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + temporary.resolve("status.db"));
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TRIGGER refuse_status_audit BEFORE INSERT ON audit_log "
+                    + "WHEN NEW.event_type = 'UPDATE' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END");
+        }
+
+        assertThrows(ProgramControlException.class,
+                () -> service.setMissionStatus(id, MissionStatus.INACTIVE, admin));
+
+        assertEquals(MissionStatus.ACTIVE, service.missionStatusFor(id, reader));
+        assertEquals(1, service.agentsFor(id, reader).size());
+        assertTrue(service.missionHistoryFor(1, reader).get(0).current());
+    }
+
+    @Test
+    void startupMigratesLegacyInactiveAssignmentsAndTheirDeleteTrigger() throws Exception {
+        SqliteContentService service = service();
+        int id = mission(service);
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + temporary.resolve("status.db"));
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE missions SET status = 'INACTIVE' WHERE id = " + id);
+            statement.executeUpdate("DROP TRIGGER protect_last_mission_agent_delete");
+            statement.executeUpdate("CREATE TRIGGER protect_last_mission_agent_delete BEFORE DELETE ON mission_agents "
+                    + "BEGIN SELECT RAISE(ABORT, 'legacy trigger'); END");
+        }
+
+        service.initialize();
+        service.initialize();
+
+        assertEquals(MissionStatus.INACTIVE, service.missionStatusFor(id, reader));
+        assertTrue(service.agentsFor(id, reader).isEmpty());
+        assertEquals(1, service.missionHistoryFor(1, reader).size());
+        assertFalse(service.missionHistoryFor(1, reader).get(0).current());
     }
 
     @Test
@@ -169,7 +215,8 @@ class SqliteContentServiceStatusTest {
 
         service.assignAgent(id, 2, admin);
 
-        assertEquals(2, service.agentsFor(id, reader).size());
+        assertEquals(List.of("Nightjar"), service.agentsFor(id, reader).stream()
+                .map(entry -> entry.values().get(0)).toList());
     }
 
     @Test

@@ -164,8 +164,10 @@ any facility and can serve on more than one mission.
 
 Relationship rows cascade only when their parent mission is deleted. Facilities
 and agents use restrictive foreign keys. Protective triggers reject direct removal
-of a mission's facility relationship or final agent relationship while that
-mission exists. Every service connection enables PRAGMA foreign_keys = ON.
+of a mission's facility relationship while that mission exists, or its final
+agent relationship while the mission is active. Deactivating a mission ends
+its assignments and preserves their history. Every service connection enables
+PRAGMA foreign_keys = ON.
 
 
 CONTENT OPERATIONS AND AUDIT

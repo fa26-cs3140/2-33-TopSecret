@@ -72,7 +72,7 @@ public class SqliteContentService implements ContentService {
     private static final String PROTECT_LAST_MISSION_AGENT =
             "CREATE TRIGGER IF NOT EXISTS protect_last_mission_agent_delete "
                     + "BEFORE DELETE ON mission_agents "
-                    + "WHEN EXISTS (SELECT 1 FROM missions WHERE id = OLD.mission_id) "
+                    + "WHEN EXISTS (SELECT 1 FROM missions WHERE id = OLD.mission_id AND status = 'ACTIVE') "
                     + "AND (SELECT COUNT(*) FROM mission_agents WHERE mission_id = OLD.mission_id) <= 1 "
                     + "BEGIN SELECT RAISE(ABORT, 'a mission requires at least one agent'); END";
 
@@ -459,6 +459,7 @@ public class SqliteContentService implements ContentService {
 
     private void createSchema() throws ProgramControlException {
         try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
             statement.executeUpdate(CREATE_COUNTRIES);
             statement.executeUpdate(CREATE_FACILITIES);
             statement.executeUpdate(CREATE_AGENTS);
@@ -468,7 +469,6 @@ public class SqliteContentService implements ContentService {
             statement.executeUpdate(CREATE_MISSION_AGENTS);
             statement.executeUpdate(CREATE_AGENT_MISSION_HISTORY);
             statement.executeUpdate(PROTECT_MISSION_FACILITY);
-            statement.executeUpdate(PROTECT_LAST_MISSION_AGENT);
             // CREATE TABLE IF NOT EXISTS cannot add a column to a database that
             // already exists, so the facility's country arrives by ALTER TABLE.
             // SQLite permits a REFERENCES clause here because the column is
@@ -500,6 +500,9 @@ public class SqliteContentService implements ContentService {
                 statement.executeUpdate("ALTER TABLE briefs ADD COLUMN mission_id INTEGER NULL "
                         + "REFERENCES missions(id) ON DELETE SET NULL");
             }
+            statement.executeUpdate("DROP TRIGGER IF EXISTS protect_last_mission_agent_delete");
+            statement.executeUpdate(PROTECT_LAST_MISSION_AGENT);
+            connection.commit();
         } catch (SQLException exception) {
             throw new ProgramControlException("Content database could not be initialized.", exception);
         }
@@ -537,6 +540,12 @@ public class SqliteContentService implements ContentService {
                     assignMissions(connection, facilityIds, agentIds);
                 }
                 backfillHistory(connection);
+                try (Statement statement = connection.createStatement();
+                     ResultSet results = statement.executeQuery("SELECT id FROM missions WHERE status = 'INACTIVE'")) {
+                    while (results.next()) {
+                        endMissionAssignments(connection, results.getInt(1));
+                    }
+                }
                 connection.commit();
             } catch (SQLException | ProgramControlException exception) {
                 connection.rollback();
@@ -956,9 +965,6 @@ public class SqliteContentService implements ContentService {
     public void setMissionStatus(int missionId, MissionStatus status, Session session)
             throws ProgramControlException {
         Objects.requireNonNull(status, "status cannot be null");
-        // Deactivating keeps the agents already assigned: a mission requires at
-        // least one agent, so emptying it here would break the older rule. Only
-        // new assignments are refused, and briefs are unaffected.
         setMissionColumn(missionId, "status", status.name(), session);
     }
 
@@ -1090,10 +1096,26 @@ public class SqliteContentService implements ContentService {
                 statement.setInt(2, missionId);
                 statement.executeUpdate();
             }
+            if (column.equals("status") && value.equals(MissionStatus.INACTIVE.name())) {
+                endMissionAssignments(connection, missionId);
+            }
             record(connection, ContentType.MISSION, missionId, session, AuditEventType.UPDATE);
             connection.commit();
         } catch (SQLException exception) {
             throw new ProgramControlException("The mission could not be updated.", exception);
+        }
+    }
+
+    private static void endMissionAssignments(Connection connection, int missionId) throws SQLException {
+        try (PreparedStatement history = connection.prepareStatement(
+                "UPDATE agent_mission_history SET ended_at = ? WHERE mission_id = ? AND ended_at IS NULL");
+             PreparedStatement assignments = connection.prepareStatement(
+                     "DELETE FROM mission_agents WHERE mission_id = ?")) {
+            history.setString(1, LocalDateTime.now().toString());
+            history.setInt(2, missionId);
+            history.executeUpdate();
+            assignments.setInt(1, missionId);
+            assignments.executeUpdate();
         }
     }
 

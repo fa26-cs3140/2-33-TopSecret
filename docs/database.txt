@@ -370,10 +370,12 @@ The two statuses carry assignment rules, enforced in SqliteContentService
 rather than by a constraint, because they concern rows in mission_agents and
 not the column being written:
 
-  An inactive mission refuses a new agent. It keeps the agents it already has,
-  because a mission requires at least one agent and
-  protect_last_mission_agent_delete enforces that. Briefs are unaffected: an
-  inactive mission still accepts them.
+  An inactive mission has no current agents and refuses new assignments. Its
+  status change ends its assignment history entries and removes mission_agents
+  rows in the same transaction as its UPDATE audit entry. Briefs are unaffected.
+  Reactivation allows explicit reassignment without restoring ended assignments.
+  The delete trigger protects the last agent only on active missions. Startup
+  migrates the old trigger and ends legacy assignments on inactive missions.
 
   An inactive or dead agent refuses assignment, and holds none. Moving an agent
   out of ACTIVE deletes that agent's mission_agents rows in the same
@@ -385,5 +387,5 @@ not the column being written:
   whole change, naming it. The operator assigns another agent to that mission,
   or makes the mission inactive, and tries again.
 
-setAgentStatus is the only place a mission_agents row is removed. It also ends
-the agent's open agent_mission_history rows there, in the same transaction.
+Both agent and mission deactivation remove current assignments and end their
+open agent_mission_history entries in the same transaction.
