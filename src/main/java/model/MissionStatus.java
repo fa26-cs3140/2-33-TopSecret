@@ -5,9 +5,10 @@ import java.util.Optional;
 /**
  * Whether a mission is running.
  *
- * An inactive mission accepts briefs but refuses new agent assignments. It
- * keeps the agents it already had, because a mission requires at least one
- * agent and a trigger enforces that.
+ * An inactive mission accepts briefs but has no current agents: deactivating a
+ * mission ends its assignments, which stay in each agent's mission history.
+ * protect_last_mission_agent_delete guards the last agent of an active mission
+ * only, so deactivating is the way to release one.
  */
 public enum MissionStatus {
     ACTIVE("Active"),

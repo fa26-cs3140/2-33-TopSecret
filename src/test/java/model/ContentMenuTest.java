@@ -533,6 +533,19 @@ class ContentMenuTest {
 
         verify(service).setMissionStatus(7, MissionStatus.INACTIVE, admin);
         assertTrue(output.contains("Mission status updated."), output);
+        // The message must describe what deactivating actually does: the
+        // assignments end, they are not kept.
+        assertTrue(output.contains("no current agents"), output);
+        assertFalse(output.contains("keeps its agents"), output);
+    }
+
+    @Test
+    void reactivatingAMissionSaysItCanTakeAgentsAgain() throws Exception {
+        String output = run("11\n10\n7\n1\n4\n4\n", admin);
+
+        verify(service).setMissionStatus(7, MissionStatus.ACTIVE, admin);
+        assertTrue(output.contains("can take on agents again"), output);
+        assertFalse(output.contains("no current agents"), output);
     }
 
     @Test

@@ -444,8 +444,10 @@ public class ContentMenu {
             return;
         }
         content.setMissionStatus(Integer.parseInt(id), MissionStatus.valueOf(chosen), session);
-        out.println("Mission status updated. An inactive mission keeps its agents "
-                + "and takes on no new ones.");
+        out.println(MissionStatus.valueOf(chosen) == MissionStatus.INACTIVE
+                ? "Mission status updated. An inactive mission has no current agents and takes "
+                        + "on no new ones; ended assignments stay in each agent's mission history."
+                : "Mission status updated. The mission can take on agents again.");
     }
 
     private void setAgentStatus(Scanner in, PrintStream out, Session session)

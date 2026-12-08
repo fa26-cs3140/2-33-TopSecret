@@ -114,8 +114,10 @@ public interface ContentService {
     MissionStatus missionStatusFor(int missionId, Session session) throws ProgramControlException;
 
     /**
-     * Change whether a mission is running. An inactive mission keeps the agents
-     * it already has and refuses new assignments.
+     * Change whether a mission is running. Deactivating a mission ends its
+     * current assignments, in the same transaction, and refuses new ones; the
+     * ended assignments remain in each agent's mission history. Briefs are
+     * unaffected: an inactive mission still accepts them.
      */
     void setMissionStatus(int missionId, MissionStatus status, Session session)
             throws ProgramControlException;
