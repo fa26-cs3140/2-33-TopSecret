@@ -11,7 +11,7 @@ Delivers features a, b and g with backlog item A1, as planned in
 | --- | --- | --- |
 | a - a mission rules selector, Moscow or London | `MissionRules`; `missions.rules` | A1, A6 |
 | b - a mission status selector, Active or Inactive | `MissionStatus`; `missions.status` | A1, A6 |
-| b - an inactive mission takes no new agents but accepts briefs | `requireAssignable` in `assignAgent` | A3 |
+| b - an inactive mission has no current agents and accepts briefs | `requireAssignable`; assignments ended on deactivation (corrected by B, see below) | A3 |
 | g - an agent status selector, Active, Inactive or Dead | `AgentStatus`; `agents.status` | A1, A6 |
 | g - an inactive or dead agent cannot be assigned | `requireAssignable`, and a guard in `addMission` | A4 |
 | g - and holds no current assignments | `setAgentStatus` deletes the agent's `mission_agents` rows | A2 |
@@ -42,10 +42,32 @@ an agent who covers mission 12 alone is refused with
 and the agent is still Active afterwards. Once another agent covers the
 mission, the same change succeeds and the mission keeps the remaining agent.
 
-Rule b was read as refusing the act of assignment rather than forbidding an
-inactive mission from holding agents, for the same reason: the alternative
-contradicts the mission invariant. An inactive mission keeps its agents and
-still accepts briefs, which the assignment asks for explicitly.
+## Where my reading of rule b was wrong
+
+Rule b was delivered as refusing only the act of assignment, leaving an
+inactive mission holding the agents it already had, on the grounds that the
+alternative contradicts the invariant that a mission requires at least one
+agent. B corrected that on December 7 in `e034dcb`, and the correction is
+right.
+
+The refusal message above tells the operator to "assign another agent to it, or
+make the mission inactive". Under what I delivered, the second half of that
+advice did nothing: `onlyAgentOfMission` did not look at the mission's status,
+so deactivating the mission left the agent assigned and the stand-down was
+still refused. I shipped a message naming a remedy that my own code did not
+honour, and I did not test the remedy - only the refusal. A test that followed
+the advice the error gives would have caught it.
+
+The delivered behaviour is now: deactivating a mission ends its assignments in
+the same transaction, D's history keeps them as not current, and
+`protect_last_mission_agent_delete` applies only to active missions, so the
+advice works. An inactive mission still accepts briefs, which rule b requires
+explicitly, and reactivating one does not restore the ended assignments.
+
+B also closed the non-atomic window I had recorded as known, in
+`9e6642b`: the record fields and the selectors now save together. My week-one
+note had called that acceptable because the selectors were applied first; that
+only narrowed the window rather than closing it.
 
 ## A defect found while testing the web path
 

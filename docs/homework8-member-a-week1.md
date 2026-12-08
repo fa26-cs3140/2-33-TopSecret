@@ -103,6 +103,15 @@ mission requires at least one agent, which the trigger enforces and which
 `addMission` exists to satisfy. Briefs are explicitly still allowed, and that
 path is untouched.
 
+> **Superseded during integration, December 7.** This reading was wrong and B
+> corrected it in `e034dcb`. An inactive mission now has no current agents:
+> deactivating one ends its assignments, keeps them in D's history as not
+> current, and the last-agent trigger was narrowed to active missions. The
+> decision above is kept as the record of what was planned, not of what the
+> delivered system does. The reason it was wrong is in
+> `homework8-member-a-week2.md`; `docs/database.txt` and `docs/README.txt`
+> describe the delivered behaviour.
+
 **Reading of rule g, and the A3 collision.** Setting an agent to Inactive or
 Dead ends that agent's current assignments in the same transaction, so the rule
 holds literally rather than being enforced only on the way in. Where ending one
