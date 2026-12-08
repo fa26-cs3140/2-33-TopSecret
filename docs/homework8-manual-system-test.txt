@@ -1,0 +1,16 @@
+HOMEWORK 8 - MANUAL SYSTEM TEST RECORD
+
+Tester: Mateo
+Recorded: December 8, 2026
+Project: Top Secret
+Version at attestation: 9c35023
+Test type: Manual system testing
+
+Mateo reports that he manually tested the Top Secret application for Homework 8.
+This records his attestation for the assignment requirement that each team
+member run a system test ahead of the deadline.
+
+Individual test steps, feature-level results, and the time the testing was
+performed were not supplied with this attestation. This record does not certify
+100% method coverage, completion of every checklist item, or other members'
+testing. No additional tests were executed to create this documentation record.
