@@ -27,8 +27,9 @@ This is agent-run evidence; it does not replace the personal runs below.
 System testing and submission
 
 Aarav's report records terminal and browser JAR tests. Jack's report records
-administrator and standard-user tests. Mateo's and Rohan's reports document
-agent-run tests and list their personal runs as pending. Each member should
+administrator and standard-user tests. Rohan personally ran the packaged Member C test
+on December 8 at 113362a and confirmed it passed (homework8-member-c-week2.md).
+Mateo's report lists his personal run as pending. Each member should
 record their own date, revision, steps and results before submission.
 
 The packaged smoke test can be run after Gradle with port 3002 available:
